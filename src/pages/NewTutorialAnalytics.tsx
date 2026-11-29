@@ -89,6 +89,7 @@ interface Friends {
 }
 
 interface Experience {
+    language?: { opened: number; continued: number; notContinued: number };
     version: string; started: number; firstTrackedAt: string | null;
     islandRate: number; firstHomeCompleted: number; splashNotContinued: number; splashNotContinuedRate: number;
     avatarCompleted: number; island: number; islandCompleted: number; tourCompleted: number; storyPackCompleted: number;
@@ -110,6 +111,7 @@ interface Study {
         checkoutCancelled: number; checkoutErrors: number;
         steps: { key: string; label: string; count: number; previous: number; fromPreviousRate: number | null; viewerRate: number | null }[];
     };
+    playFirstV2Experience?: Experience;
     avatarTrialExperience?: Experience;
     playFirstExperience?: Experience;
     experience?: Experience;
@@ -172,7 +174,7 @@ const NewTutorialAnalytics: React.FC = () => {
     const [days, setDays] = useState(30);
     const [platform, setPlatform] = useState('all');
     const [entry, setEntry] = useState('all');
-    const [experienceVersion, setExperienceVersion] = useState('avatar_trial_v1');
+    const [experienceVersion, setExperienceVersion] = useState('play_first_v2');
     const [study, setStudy] = useState<Study | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -196,7 +198,7 @@ const NewTutorialAnalytics: React.FC = () => {
                 <p className="text-gray-600 mt-2 max-w-2xl">See how many families start the experience, finish the tutorial, and reach the new paywall. Then follow the parent flow to a confirmed membership.</p>
             </div>
             <div className="flex flex-wrap items-start gap-2">
-                <label className="text-xs text-gray-500">Experience<select aria-label="Experience" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={experienceVersion} onChange={e => setExperienceVersion(e.target.value)}><option value="avatar_trial_v1">After-avatar trial · new</option><option value="play_first_v1">Previous · play first</option><option value="story_first_v1">Previous · story first</option><option value="island_intro_v2">Previous · island first</option><option value="all">All experiences</option></select></label>
+                <label className="text-xs text-gray-500">Experience<select aria-label="Experience" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={experienceVersion} onChange={e => setExperienceVersion(e.target.value)}><option value="play_first_v2">Play first · after-Adam offer</option><option value="avatar_trial_v1">Previous · after-avatar trial</option><option value="play_first_v1">Previous · play first</option><option value="story_first_v1">Previous · story first</option><option value="island_intro_v2">Previous · island first</option><option value="all">All experiences</option></select></label>
                 <label className="text-xs text-gray-500">Cohort window<select aria-label="Cohort window" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={days} onChange={e => setDays(Number(e.target.value))}>{[1, 7, 14, 30, 90].map(n => <option key={n} value={n}>Last {n} {n === 1 ? 'day' : 'days'}</option>)}</select></label>
                 <label className="text-xs text-gray-500">Platform<select aria-label="Platform" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={platform} onChange={e => setPlatform(e.target.value)}><option value="all">All platforms</option><option value="android">Android</option><option value="ios">iOS</option><option value="web">Web</option></select></label>
                 <label className="text-xs text-gray-500">Parent entry<select aria-label="Parent entry" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={entry} onChange={e => setEntry(e.target.value)}><option value="all">All entries</option><option value="tour">Badge / handoff</option><option value="after-avatar">After avatar creation</option><option value="resumed">Reopened / direct</option></select></label>
@@ -210,6 +212,7 @@ const NewTutorialAnalytics: React.FC = () => {
         {loading && <div role="status" className="p-10 text-center text-gray-500">Loading the current journey…</div>}
         {study && summary && <>
             {summary.journeys === 0 && <section className="p-6 border border-dashed border-indigo-200 bg-white rounded-xl"><h2 className="font-semibold text-gray-900">Ready for the first new journeys</h2><p className="mt-2 text-sm text-gray-600">Tracking starts with this release. Existing tutorial history is preserved, but it won’t be presented as data from this new flow.</p></section>}
+            {study.playFirstV2Experience && ['play_first_v2','all'].includes(experienceVersion) && <ExperienceSection data={study.playFirstV2Experience} />}
             {study.avatarTrialExperience && ['avatar_trial_v1','all'].includes(experienceVersion) && <ExperienceSection data={study.avatarTrialExperience} />}
             {study.playFirstExperience && ['play_first_v1','all'].includes(experienceVersion) && <ExperienceSection data={study.playFirstExperience} />}
             {study.experience && ['story_first_v1','all'].includes(experienceVersion) && <ExperienceSection data={study.experience} />}
@@ -259,7 +262,7 @@ const NewTutorialAnalytics: React.FC = () => {
 
 function ExperienceSection({ data }: { data: Experience }) {
     const avatarTrial=data.version==='avatar_trial_v1';
-    const playFirst=data.version==='play_first_v1'||avatarTrial;
+    const playFirst=data.version==='play_first_v1'||data.version==='play_first_v2'||avatarTrial;
     const storyFirst=data.version==='story_first_v1';
     return <section aria-label="Full experience funnel" className="space-y-5">
         <div className="rounded-2xl bg-slate-900 p-6 text-white">
@@ -279,6 +282,7 @@ function ExperienceSection({ data }: { data: Experience }) {
             <Stat icon={Library} label="Story packs done" value={String(data.storyPackCompleted)} />
             <Stat icon={ArrowRight} label={avatarTrial?"Paywall reached":"Parent intro reached"} value={String(avatarTrial?data.paywall:data.parentIntro)} hint={`${avatarTrial?data.paywallRate:data.parentIntroRate}% of splash starters`} />
         </div>
+        {data.version === 'play_first_v2' && data.language && <p className="rounded-xl border bg-white p-4 text-sm text-gray-600">Language selection: {data.language.opened} opened · {data.language.continued} continued · {data.language.notContinued} have not continued yet. Devices with a saved language skip this screen.</p>}
         {!data.started && <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">No starters recorded for this experience in the selected window. Previous experience cohorts are available in the selector above.</p>}
         <div className="grid xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-5">
             <section className="bg-white border rounded-xl p-5 overflow-x-auto">
