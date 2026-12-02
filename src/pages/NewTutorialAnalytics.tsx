@@ -13,6 +13,7 @@ interface FunnelStep {
     reachedPrevious: number;
     dropFromPrevious: number;
     dropRate: number;
+    coverageLimited?: boolean;
 }
 
 interface RetentionSlot {
@@ -89,6 +90,8 @@ interface Friends {
 }
 
 interface Experience {
+    islandTracking?: {journey:number;legacy:number;unclassified:number;parentCoverage:number};
+    storyActivity?: {label:string;count:number}[];
     language?: { opened: number; continued: number; notContinued: number };
     version: string; started: number; firstTrackedAt: string | null;
     islandRate: number; firstHomeCompleted: number; splashNotContinued: number; splashNotContinuedRate: number;
@@ -98,9 +101,16 @@ interface Experience {
     offerViews: number; trialTaps: number; trialCheckouts: number; trialSuccessReports: number; changedChoice: number;
     funnel: FunnelStep[]; dropoffs: FunnelStep[];
     branches: {key: string; label: string; count: number; rate: number; island: number; paywall: number; paywallRate: number}[];
-    tasks: {key: string; label: string; count: number; rate: number; remaining: number}[];
+    tasks: {key: string; label: string; count: number; rate: number|null; remaining: number;denominator?:number}[];
+}
+interface CheckoutAttempt {at:string;plan:string;status:string;reason:string|null;skippedAfter:boolean;islandAfter:boolean;returnedToOffer:boolean;lastEventAt:string;journeyId?:string;platform?:string}
+interface JourneyDiagnostics {
+ total:number;limit:number;lastBeforeIsland:{step:string;label:string;count:number}[];
+ checkouts:CheckoutAttempt[];
+ journeys:{id:string;platform:string;version:string;startedAt:string;lastEventAt:string;lastLabel:string;island:string;checkouts:CheckoutAttempt[];timeline:{at:string;step:string;label:string;plan?:string;reason?:string}[]}[];
 }
 interface Study {
+    journeyDiagnostics?:JourneyDiagnostics;
     simpleTrialExperience?: Experience;
     simpleTrialFunnel?: {started:number;viewers:number;trials:number;directPaid:number;converted:number;paid:number;paidRate:number|null;paidPerStarter:number|null;skipped:number;
         steps:{key:string;label:string;count:number;previous:number;fromPreviousRate:number|null}[]};
@@ -226,6 +236,7 @@ const NewTutorialAnalytics: React.FC = () => {
                 <p className="text-sm mt-2"><strong>{study.simpleTrialFunnel.paid}</strong> paying journeys / {study.simpleTrialFunnel.started} starters ({study.simpleTrialFunnel.paidPerStarter??'—'}%) · {study.simpleTrialFunnel.paidRate??'—'}% of offer viewers.</p>
                 <p className="text-xs text-gray-500 mt-3">Production receipts attributed to this upfront offer only. Later island-paywall purchases remain in the membership report below. The seven-day readout measures early activity; 14-day trials have not matured yet. Compare payments at equal follow-up, after trial renewal. This rollout is not a randomized A/B test.</p>
             </section>}
+            {study.journeyDiagnostics && <JourneyDiagnosticsSection data={study.journeyDiagnostics}/> }
             {study.playFirstV2Experience && ['play_first_v2','all'].includes(experienceVersion) && <ExperienceSection data={study.playFirstV2Experience} />}
             {study.avatarTrialExperience && ['avatar_trial_v1','all'].includes(experienceVersion) && <ExperienceSection data={study.avatarTrialExperience} />}
             {study.playFirstExperience && ['play_first_v1','all'].includes(experienceVersion) && <ExperienceSection data={study.playFirstExperience} />}
@@ -239,7 +250,7 @@ const NewTutorialAnalytics: React.FC = () => {
                 <p className="text-sm text-gray-700 mt-4"><strong>{study.afterAvatarFunnel.trials}</strong> verified trial starts · <strong>{study.afterAvatarFunnel.paid}</strong> paying subscribers · <strong>{study.afterAvatarFunnel.skipped}</strong> chose Maybe later.</p>
                 <p className="text-xs text-gray-500 mt-3">{study.afterAvatarFunnel.paidRate == null ? 'No tracked reminder views yet.' : `${study.afterAvatarFunnel.paidRate}% of reminder viewers have a verified payment.`} Receipts must be attributed to this placement; purchases from a later island paywall are excluded. Trial starts are not payments. This release is not a randomized A/B result.</p>
             </section>}
-            {study.membershipFunnel && <section aria-label="Membership purchase funnel" className="bg-white border border-indigo-200 rounded-xl p-5 shadow-sm">
+            {study.membershipFunnel && (experienceVersion!=='simple_trial_v1'||study.membershipFunnel.viewers>0) && <section aria-label="Membership purchase funnel" className="bg-white border border-indigo-200 rounded-xl p-5 shadow-sm">
                 <div className="flex flex-wrap justify-between gap-4"><div><h2 className="text-lg font-semibold">Keep Adventure Going → paid membership</h2><p className="text-sm text-gray-600 mt-1">Annual promo only · unique device journeys completing these steps in order.</p></div><div className="text-right"><strong className="text-2xl text-indigo-700">{study.membershipFunnel.paidRate == null ? '—' : `${study.membershipFunnel.paidRate}%`}</strong><p className="text-xs text-gray-500">{study.membershipFunnel.paid} paid / {study.membershipFunnel.viewers} viewers</p></div></div>
                 <div className="overflow-x-auto mt-5"><table className="w-full text-sm text-left"><thead className="border-b text-gray-500"><tr><th className="py-2">Step</th><th>Journeys</th><th>From previous</th><th>Of viewers</th></tr></thead><tbody>{study.membershipFunnel.steps.map(s => <tr key={s.key} className="border-b last:border-0"><th className="font-medium py-3">{s.label}</th><td>{s.count}</td><td>{s.fromPreviousRate == null ? '—' : `${s.fromPreviousRate}%`} <span className="text-gray-400">({s.count}/{s.previous})</span></td><td>{s.viewerRate == null ? '—' : `${s.viewerRate}%`}</td></tr>)}</tbody></table></div>
                 {study.membershipFunnel.designs && <div className="mt-6 border-t pt-4">
@@ -273,7 +284,7 @@ const NewTutorialAnalytics: React.FC = () => {
             </div>
             <section className="bg-white border rounded-xl p-5 overflow-x-auto"><h2 className="text-lg font-semibold mb-1">How parents use each screen</h2><p className="text-sm font-medium text-indigo-700 mb-2">{summary.accountCreated} new accounts created · {summary.completion} completion screens seen</p><p className="text-sm text-gray-500 mb-4">Views are unique journeys; Continue and Back are tap counts. Active time excludes background time and caps each recorded interval at five minutes.</p><table className="w-full text-sm text-left min-w-[520px]"><thead className="text-gray-500 border-b"><tr><th className="py-3">Screen</th><th>Views</th><th>Continue</th><th>Back</th><th>Median active time</th></tr></thead><tbody>{study.screens.map(row => <tr className="border-b last:border-0" key={row.screen}><th className="font-medium py-3">{SCREEN_LABELS[row.screen]}</th><td>{row.views}</td><td>{row.continues}</td><td>{row.backs}</td><td>{formatDuration(row.medianActiveMs)}</td></tr>)}</tbody></table></section>
             <section className="bg-white border rounded-xl p-5"><h2 className="text-lg font-semibold mb-1">Checkout, return visits & completion</h2><p className="text-sm text-gray-500 mb-5">Completion-screen views show the user experience. Only the verified billing counts above measure new subscriptions.</p><div className="grid grid-cols-2 lg:grid-cols-5 gap-4">{study.diagnostics.map(d => <div className="rounded-lg bg-gray-50 p-3" key={d.key}><p className="text-xs text-gray-600">{d.label}</p><p className="text-xl font-semibold mt-1">{d.journeys}</p><p className="text-xs text-gray-500">journeys · {d.events} events</p></div>)}</div></section>
-            <details className="bg-white border rounded-xl p-5"><summary className="cursor-pointer font-semibold">Earlier tutorial tracking · {summary.tutorialStarted} starts</summary><p className="text-sm text-gray-500 my-4">Preserved history from the earlier map-based tutorial. Use the full experience report above for the current island tutorial.</p><div className="space-y-3">{study.childFunnel.map(step => <FunnelRow key={step.stepKey} step={step} />)}</div></details>
+            <details className="bg-white border rounded-xl p-5"><summary className="cursor-pointer font-semibold">Earlier tutorial tracking · {summary.tutorialStarted} starts</summary><p className="text-sm text-gray-500 my-4">Preserved history from the earlier map-based tutorial. Use the full experience report and Journey Island activities above for the current flow.</p><div className="space-y-3">{study.childFunnel.map(step => <FunnelRow key={step.stepKey} step={step} />)}</div></details>
             <section className="bg-amber-50 border border-amber-200 rounded-xl p-5 flex flex-wrap justify-between gap-3"><div><h2 className="font-semibold text-amber-950">Sandbox / test purchases</h2><p className="text-sm text-amber-900 mt-1">Excluded from the conversion funnel and plan rates once a test receipt is identified.</p></div><p className="text-sm text-amber-950"><strong>{summary.sandboxJourneys}</strong> test journeys · <strong>{summary.sandboxConfirmed}</strong> confirmed test memberships</p></section>
             <details className="bg-white border rounded-xl p-5"><summary className="cursor-pointer font-semibold">Daily parent cohorts</summary><p className="text-sm text-gray-500 my-4">UTC entry date. Later conversions remain with the original entry cohort.</p><table className="w-full text-sm text-left"><thead className="text-gray-500"><tr><th>Date</th><th>Parent entries</th><th>Trials</th><th>Paid starts</th></tr></thead><tbody>{study.dailyTrends.map(d => <tr key={d.date} className="border-t"><td className="py-3">{formatDay(d.date)}</td><td>{d.started}</td><td>{d.trials}</td><td>{d.paid}</td></tr>)}</tbody></table></details>
             <details className="bg-gray-50 border rounded-xl p-5"><summary className="cursor-pointer font-semibold text-gray-800">Gameplay & retention · all families in the date range</summary><p className="text-sm text-gray-500 my-4">Existing activity reports are preserved. They use the date range, not the parent-flow platform or entry filters.</p>{study.life && <LifeSection life={study.life} />}</details>
@@ -301,7 +312,7 @@ function ExperienceSection({ data }: { data: Experience }) {
             <Stat icon={Users} label="Splash starters" value={String(data.started)} hint="Unique device journeys" />
             <Stat icon={CheckCircle} label={playFirst||simple?"Splash not continued":"Avatars created"} value={String(playFirst||simple?data.splashNotContinued:data.avatarCompleted)} hint={playFirst||simple?`${data.splashNotContinuedRate}% · not reached yet`:undefined} />
             <Stat icon={TreePalm} label={playFirst||storyFirst||simple?"Island reached":"Island tasks done"} value={String(playFirst||storyFirst||simple?data.island:data.islandCompleted)} hint={playFirst?`${data.islandRate}% of starters · goal 50%`:storyFirst?"Ready-made home for Adam":`${data.island} loaded the island`} />
-            <Stat icon={Ship} label={playFirst?"First homes built":storyFirst?"Adam welcomed":"Ship tours done"} value={String(playFirst?data.firstHomeCompleted:storyFirst?data.funnel.find(s=>s.stepKey==='exp_adam_home')?.count||0:data.tourCompleted)} />
+            <Stat icon={Ship} label={simple?"Journey Island tracked":playFirst?"First homes built":storyFirst?"Adam welcomed":"Ship tours done"} value={String(simple?data.islandTracking?.journey??0:playFirst?data.firstHomeCompleted:storyFirst?data.funnel.find(s=>s.stepKey==='exp_adam_home')?.count||0:data.tourCompleted)} />
             <Stat icon={Library} label="Story packs done" value={String(data.storyPackCompleted)} />
             <Stat icon={ArrowRight} label={avatarTrial||simple?"Paywall reached":"Parent intro reached"} value={String(avatarTrial||simple?data.paywall:data.parentIntro)} hint={`${avatarTrial||simple?data.paywallRate:data.parentIntroRate}% of splash starters`} />
         </div>
@@ -309,9 +320,9 @@ function ExperienceSection({ data }: { data: Experience }) {
         {!data.started && <p className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">No starters recorded for this experience in the selected window. Previous experience cohorts are available in the selector above.</p>}
         <div className="grid xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-5">
             <section className="bg-white border rounded-xl p-5 overflow-x-auto">
-                <h3 className="text-lg font-semibold">From first splash to the new paywall</h3>
+                <h3 className="text-lg font-semibold">{simple?"From first splash to the island":"From first splash to the new paywall"}</h3>
                 <p className="text-sm text-gray-500 mt-1 mb-5">Unique journeys at each step, as a percentage of splash starters. Counts show observed visits; returning users may skip a screen.</p>
-                <div className="space-y-3 min-w-[390px]">{data.funnel.map(step => <FunnelRow key={step.stepKey} step={step} />)}</div>
+                <div className="space-y-3 min-w-[390px]">{data.funnel.map(step => <div key={step.stepKey}><FunnelRow step={step}/>{step.coverageLimited&&<p className="text-xs text-amber-700 mt-1">Parent setup changed during this cohort; earlier builds may have skipped this screen. This gap is excluded from dropout rankings.</p>}</div>)}</div>
                 <p className="text-xs text-gray-500 mt-5">Right: median time to the next observed step, including time away. A missing step means “not reached yet,” not confirmed abandonment.</p>
             </section>
             <div className="space-y-5 min-w-0">
@@ -322,14 +333,28 @@ function ExperienceSection({ data }: { data: Experience }) {
                     <p className="text-xs text-gray-500 mt-4">{data.trialTaps} tapped trial · {data.trialCheckouts} requested checkout · {data.changedChoice} tried both choices. These are actions, not verified subscriptions.</p>
                 </section>}
                 <section className="bg-white border rounded-xl p-5">
-                    <h3 className="text-lg font-semibold">{playFirst?"Build with Adam":storyFirst?"Optional island activities":"Island tasks"}</h3><p className="text-sm text-gray-500 mt-1 mb-4">{playFirst?"The first home takes 30 seconds, with supplies included. Membership is presented on the return to the ship.":storyFirst?"Available after Adam arrives; these do not block the parent flow.":"Tasks can be finished in a different order."}</p>
-                    {data.tasks.map(t => <div className="py-3 border-b last:border-0" key={t.key}><div className="flex justify-between text-sm gap-2"><span className="font-medium">{t.label}</span><strong>{t.count} / {data.island}</strong></div><div className="h-1.5 rounded-full bg-gray-100 mt-2"><div className="h-full rounded-full bg-emerald-500" style={{width:`${t.rate}%`}} /></div><p className="text-xs text-gray-500 mt-1">{t.remaining} haven’t finished yet</p></div>)}
+                    <h3 className="text-lg font-semibold">{simple?"Journey Island activities":playFirst?"Build with Adam":storyFirst?"Optional island activities":"Island tasks"}</h3><p className="text-sm text-gray-500 mt-1 mb-4">{simple?"Actual milestones from the new island, in any order. Only journeys with the new island tracking are included below.":playFirst?"The first home takes 30 seconds, with supplies included. Membership is presented on the return to the ship.":storyFirst?"Available after Adam arrives; these do not block the parent flow.":"Tasks can be finished in a different order."}</p>
+                    {simple&&data.islandTracking&&<p className="rounded-lg bg-sky-50 p-3 text-sm mb-3">{data.islandTracking.journey} new-island journeys measured · {data.islandTracking.legacy} explicitly marked old island · {data.islandTracking.unclassified} earlier island visits have no version tag. Earlier visits cannot establish whether these new milestones happened.</p>}
+                    {data.tasks.map(t => <div className="py-3 border-b last:border-0" key={t.key}><div className="flex justify-between text-sm gap-2"><span className="font-medium">{t.label}</span><strong>{simple&&t.rate===null?"Not measured yet":`${t.count} / ${t.denominator??data.island}`}</strong></div><div className="h-1.5 rounded-full bg-gray-100 mt-2"><div className="h-full rounded-full bg-emerald-500" style={{width:`${t.rate??0}%`}} /></div><p className="text-xs text-gray-500 mt-1">{simple&&t.rate===null?"Waiting for the first instrumented Journey Island visit.":`${t.remaining} have no recorded completion yet`}</p></div>)}
                 </section>
-                <section className="bg-amber-50 border border-amber-100 rounded-xl p-5"><h3 className="font-semibold">Biggest gaps before the paywall</h3>{data.dropoffs.length ? data.dropoffs.map(d => <div className="flex justify-between gap-3 border-b border-amber-100 py-3 text-sm last:border-0" key={d.stepKey}><span>{d.from} → {d.step}</span><strong className="shrink-0">{d.dropFromPrevious} · {d.dropRate}%</strong></div>) : <p className="text-sm text-gray-600 mt-2">No gaps recorded yet.</p>}</section>
+                {simple&&data.storyActivity&&<section className="bg-white border rounded-xl p-5"><h3 className="font-semibold">Story activity</h3><p className="text-xs text-gray-500 mt-2">Observed on either island version; reading can happen in any order. Earlier reader and quiz events are included when they belong to this journey.</p>{data.storyActivity.map(a=><div className="flex justify-between py-2 border-b last:border-0 text-sm" key={a.label}><span>{a.label}</span><strong>{a.count}</strong></div>)}</section>}
+                <section className="bg-amber-50 border border-amber-100 rounded-xl p-5"><h3 className="font-semibold">Largest observed gaps</h3>{data.dropoffs.length ? data.dropoffs.map(d => <div className="flex justify-between gap-3 border-b border-amber-100 py-3 text-sm last:border-0" key={d.stepKey}><span>{d.from} → {d.step}</span><strong className="shrink-0">{d.dropFromPrevious} · {d.dropRate}%</strong></div>) : <p className="text-sm text-gray-600 mt-2">No gaps recorded yet.</p>}</section>
             </div>
         </div>
         <p className="text-xs text-gray-500">This section includes only journeys first seen on the updated splash screen. Reopening doesn’t create another starter. Test purchases are excluded. {data.firstTrackedAt && `Earliest starter in this cohort: ${formatWhen(data.firstTrackedAt, true)}.`}</p>
     </section>;
+}
+
+const CHECKOUT_LABELS:Record<string,string>={verified_trial:'Verified trial',verified_purchase:'Verified purchase',cancelled:'Store reported cancellation',error:'Checkout error',pending:'Confirmation pending',unknown:'Outcome not recorded'};
+function JourneyDiagnosticsSection({data}:{data:JourneyDiagnostics}){
+ const stamp=(at:string)=>new Date(at).toLocaleString();
+ return <section aria-label="Individual onboarding journeys" className="space-y-4">
+  <div className="bg-white border rounded-xl p-5"><h2 className="text-lg font-semibold">Last recorded step before the island</h2><p className="text-sm text-gray-500 mt-2">Uses the selected experience, platform and entry dates. These are last observations, not proof of a crash or a decision to quit.</p><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">{data.lastBeforeIsland.map(r=><div key={r.step} className="bg-gray-50 rounded-lg p-3 text-sm flex justify-between gap-3"><span>{r.label}</span><strong>{r.count}</strong></div>)}</div></div>
+  <div className="bg-white border rounded-xl p-5 overflow-x-auto"><h2 className="text-lg font-semibold">What happened after checkout?</h2><p className="text-sm text-gray-500 mt-2">Each store request, including retries. Unknown means no result event or matched production receipt. It does not mean cancelled or charged.</p>
+   {data.checkouts.length?<table className="w-full text-sm text-left mt-4 min-w-[640px]"><thead><tr><th>Requested</th><th>Device / journey</th><th>Plan</th><th>Outcome</th><th>Later activity</th></tr></thead><tbody>{data.checkouts.map((c,i)=><tr key={`${c.journeyId}-${c.at}-${i}`} className="border-t"><td className="py-3">{stamp(c.at)}</td><td>{c.platform}<small className="block text-gray-500">{c.journeyId?.slice(-10)}</small></td><td>{c.plan}</td><td>{CHECKOUT_LABELS[c.status]||c.status}{c.reason&&<small className="block text-gray-500">{c.reason}</small>}</td><td>{[c.returnedToOffer&&'Reopened offer',c.skippedAfter&&'Maybe later',c.islandAfter&&'Reached island'].filter(Boolean).join(' · ')||'No later offer/island event'}</td></tr>)}</tbody></table>:<p className="text-sm mt-4">No store checkout requests in this cohort.</p>}
+  </div>
+  <details className="bg-white border rounded-xl p-5"><summary className="cursor-pointer font-semibold">Inspect individual journeys · {data.total}</summary><p className="text-xs text-gray-500 my-3">Latest {Math.min(data.limit,data.total)} journeys. Times use your browser’s timezone. Each timeline keeps the latest 100 relevant events; personal form values are excluded.</p>{data.journeys.map(j=><details key={j.id} className="border-t py-3"><summary className="cursor-pointer text-sm"><strong>{j.platform}</strong> · {j.id.slice(-10)} · {j.lastLabel}<span className="block text-xs text-gray-500 mt-1">Started {stamp(j.startedAt)} · last event {stamp(j.lastEventAt)} · island: {j.island.replaceAll('_',' ')}</span></summary><ol className="pl-5 mt-3 space-y-2 text-sm">{j.timeline.map((e,i)=><li key={`${e.step}-${i}`}><time className="text-gray-500">{stamp(e.at)}</time> — {e.label}{e.plan?` · ${e.plan}`:''}{e.reason?` · ${e.reason}`:''}</li>)}</ol></details>)}</details>
+ </section>;
 }
 
 function Stat({ icon: Icon, label, value, hint }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; hint?: string }) {
