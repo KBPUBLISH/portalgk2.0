@@ -208,9 +208,9 @@ const NewTutorialAnalytics: React.FC = () => {
     const summary = study?.summary;
     return <div className="space-y-6 pb-8">
         <header className="flex flex-wrap justify-between gap-5">
-            <div><p className="text-xs uppercase tracking-widest font-semibold text-indigo-600 mb-2">Splash → family setup → Bible story → build with Adam → membership</p>
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Compass className="w-6 h-6 text-indigo-600" />New Tutorial</h1>
-                <p className="text-gray-600 mt-2 max-w-2xl">See how many families start the experience, finish the tutorial, and reach the new paywall. Then follow the parent flow to a confirmed membership.</p>
+            <div><p className="text-xs uppercase tracking-widest font-semibold text-indigo-600 mb-2">{experienceVersion==='simple_trial_v1'?'Splash → features → family setup → optional trial → Journey Island':'Earlier onboarding experiences → gameplay → membership'}</p>
+                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><Compass className="w-6 h-6 text-indigo-600" />Onboarding & Journey Island</h1>
+                <p className="text-gray-600 mt-2 max-w-2xl">Follow family setup, the trial offer and island activity. Inspect each checkout and the last recorded step for Android or iOS.</p>
             </div>
             <div className="flex flex-wrap items-start gap-2">
                 <label className="text-xs text-gray-500">Experience<select aria-label="Experience" className="block mt-1 border rounded-lg p-2 bg-white text-gray-800" value={experienceVersion} onChange={e => setExperienceVersion(e.target.value)}><option value="simple_trial_v1">Simple upfront trial · Dec 1–8 test</option><option value="play_first_v2">Play first · after-Adam offer</option><option value="avatar_trial_v1">Previous · after-avatar trial</option><option value="play_first_v1">Previous · play first</option><option value="story_first_v1">Previous · story first</option><option value="island_intro_v2">Previous · island first</option><option value="all">All experiences</option></select></label>
