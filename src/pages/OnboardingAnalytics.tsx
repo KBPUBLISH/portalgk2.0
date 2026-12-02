@@ -440,15 +440,16 @@ const OnboardingAnalytics: React.FC = () => {
 
     return (
         <div className="space-y-6">
+            <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-4 text-indigo-950 text-sm"><strong>Looking for the current onboarding and new island?</strong> <a className="underline font-semibold" href="/new-tutorial">Open Onboarding & Journey Island</a>. This page preserves the earlier tracking flow.</div>
             {/* Header */}
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                         <TrendingUp className="w-6 h-6 text-indigo-600" />
-                        Onboarding & Tutorial Analytics
+                        Earlier Onboarding & Tutorial Analytics
                     </h1>
                     <p className="text-gray-600 mt-1">
-                        Track user journey through tutorial-first onboarding flow
+                        Historical tutorial-first reports and supporting retention tools.
                     </p>
                     <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
                         <strong>Flow:</strong> Started → … → Paywall Shown → Exit Paywall / Start Trial <strong>Button</strong> Clicked → Subscribed (app-reported) vs Subscribed (RevenueCat). &quot;Start Trial Button Clicked&quot; = in-app tap; &quot;Subscribed (RevenueCat)&quot; = actual trial/subscription activations from RevenueCat.
