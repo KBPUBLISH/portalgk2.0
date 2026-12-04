@@ -10,10 +10,11 @@ const field='mt-1 block w-full rounded-lg border p-2';
 const button='rounded-lg border px-3 py-2 font-medium disabled:opacity-50';
 function errorText(e:unknown){return axios.isAxiosError(e)?String(e.response?.data?.message||e.message):'Please try again.';}
 
-export default function BedtimeProduction({voices,storyId,refresh}:{voices:Voice[];storyId?:string;refresh:()=>Promise<void>}){
+export default function BedtimeProduction({voices,storyId,refresh,collections}:{collections:string[];voices:Voice[];storyId?:string;refresh:()=>Promise<void>}){
     const [jobs,setJobs]=useState<Job[]>([]);
     const [defaults,setDefaults]=useState<Config>({voice:'',reference:''});
     const [saved,setSaved]=useState<Config|null>(null);
+    const [collectionName,setCollectionName]=useState('Bible Stories');
     const [subject,setSubject]=useState('');
     const [count,setCount]=useState(1);
     const [mode,setMode]=useState('scripts');
@@ -48,7 +49,7 @@ export default function BedtimeProduction({voices,storyId,refresh}:{voices:Voice
         const size=storyId?1:count;
         if(full&&!saved?.voice){setError('Save the series narrator before rendering audio.');return;}
         if(size>1&& !window.confirm('Queue '+size+' '+(full?'fully produced episodes with paid voice, music, effects and artwork':'AI-written scripts')+' as private drafts?'))return;
-        const payload={storyId,count:size,brief:subject,mode:full?'full':'scripts'};
+        const payload={storyId,collectionName,count:size,brief:subject,mode:full?'full':'scripts'};
         const key=JSON.stringify(payload);
         if(request.current?.key!==key)request.current={key,id:crypto.randomUUID()};
         await apiClient.post(api+'/batches',{...payload,id:request.current.id});
@@ -65,7 +66,7 @@ export default function BedtimeProduction({voices,storyId,refresh}:{voices:Voice
             {defaults.reference&&<button type="button" className={button} onClick={()=>setDefaults({...defaults,reference:''})}>Use Little Light artwork</button>}
             <button type="button" className={button} disabled={busy||!defaults.voice} onClick={()=>act(async()=>{await apiClient.put(api+'/defaults',defaults);setSaved(defaults);setMessage('Series settings saved.');})}>Save series settings</button>
         </details>
-        {!storyId&&<><label className="block">Story idea or collection theme<input className={field} value={subject} maxLength={1500} placeholder="Jesus calms the storm, or 100 Bible stories about trusting God" onChange={e=>setSubject(e.target.value)}/></label>
+        {!storyId&&<><label className="block">Destination collection<select className={field} value={collectionName} onChange={e=>setCollectionName(e.target.value)}>{collections.map(name=><option key={name}>{name}</option>)}</select></label><label className="block">Story idea or collection theme<input className={field} value={subject} maxLength={1500} placeholder="Jesus calms the storm, or 100 Bible stories about trusting God" onChange={e=>setSubject(e.target.value)}/></label>
         <div className="flex flex-wrap gap-4"><label>Stories<input className={field} type="number" min={1} max={100} value={count||''} onChange={e=>setCount(Number(e.target.value))}/></label>
         <label>Generate<select className={field} value={mode} onChange={e=>setMode(e.target.value)}><option value="scripts">Scripts &amp; production prompts</option><option value="full">Complete review episodes</option></select></label></div></>}
         <p className="text-sm text-slate-600">{full?'Uses provider credits for narration, instrumental music, scene effects, and a reference-based cover. The finished mix stays in drafts.':'Creates narration scripts, music direction, timed effects prompts, and cover briefs. Generate audio later from any saved draft.'}</p>
@@ -78,3 +79,4 @@ export default function BedtimeProduction({voices,storyId,refresh}:{voices:Voice
         </li>)}</ul></div>}
     </section>;
 }
+

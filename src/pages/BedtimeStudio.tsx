@@ -9,6 +9,7 @@ import { Moon, Plus } from 'lucide-react';
 import apiClient, { getMediaUrl } from '../services/apiClient';
 
 interface Draft {
+    collectionName?:string;
     duration?: number;
     productionPlan?: {music:string;cover:string;cues:{prompt:string;fraction:number}[]};
     _id: string;
@@ -21,7 +22,7 @@ interface Draft {
     revision: number;
 }
 interface Story extends Draft { publishedRevision: number; playCount: number }
-interface Catalog { stories: Story[]; albumId: string }
+interface Catalog { collections?:string[]; stories: Story[]; albumId: string }
 interface Voice { voiceId: string; name: string; customName?: string; enabled?: boolean }
 const endpoint = '/api/bedtime-studio';
 const inputStyle = 'block w-full rounded-lg border p-2 mt-1 font-normal';
@@ -41,6 +42,8 @@ function explain(error: unknown) {
 }
 
 export default function BedtimeStudio() {
+    const [filter,setFilter]=useState('');
+    const [newCollection,setNewCollection]=useState('');
     const [catalog, setCatalog] = useState<Catalog | null>(null);
     const [voices, setVoices] = useState<Voice[]>([]);
     const [voiceError, setVoiceError] = useState('');
@@ -119,7 +122,8 @@ export default function BedtimeStudio() {
     const navigate = useNavigate();
     const { logout } = useAuth();
     const view = pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
-    const visibleStories = catalog?.stories.filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
+    const collections=catalog?.collections || ['Bible Stories','Stories of Faith','Faith-Filled Fiction'];
+    const visibleStories = catalog?.stories.filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
     const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
     const active = catalog?.stories.find(s => s._id === draft?._id);
     return <div className="bedtime-workspace">
@@ -141,27 +145,32 @@ export default function BedtimeStudio() {
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
-        {view === 'Stories' && !draft && <BedtimeProduction voices={voices} refresh={refresh}/>}
+        {view === 'Stories' && !draft && <BedtimeProduction collections={collections} voices={voices} refresh={refresh}/>}
         {!draft && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
                 <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', refresh)}>Refresh</button>
-                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit(newDraft())}><Plus className="inline" size={16}/> New story</button>}</div>
+                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit({...newDraft(),collectionName:filter||'Bible Stories'})}><Plus className="inline" size={16}/> New story</button>}</div>
             </div>
-            {catalog && <>{view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
+            {catalog && <><div className="my-4 flex flex-wrap items-end gap-3">
+                <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
+                {view==='Stories' && <details><summary className="cursor-pointer text-indigo-700">Create collection</summary><label>Collection name<input className={inputStyle} value={newCollection} maxLength={80} onChange={e=>setNewCollection(e.target.value)}/></label>
+                <button className={buttonStyle} disabled={!!busy||!newCollection.trim()} onClick={()=>run('Creating collection',async()=>{const {data}=await apiClient.post(endpoint+'/collections',{name:newCollection});await refresh();setFilter(data.name);setNewCollection('');})}>Create collection</button></details>}
+            </div>{view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
             {view === 'Analytics' && <p className="my-4">{published.reduce((total,s) => total + s.playCount, 0).toLocaleString()} recorded plays across {published.length} published stories</p>}
             {visibleStories.length ? <table className="w-full text-left">
                 <thead><tr>{['Story','Publishing status','Episode plays'].map(x => <th className="py-3" key={x}>{x}</th>)}</tr></thead>
                 <tbody>{visibleStories.map(s => <tr key={s._id} className="border-t">
-                    <td className="py-3"><button disabled={!!busy} className="text-left font-medium text-indigo-700 underline" onClick={() => edit(s)}>{s.title}</button></td>
+                    <td className="py-3"><button disabled={!!busy} className="text-left font-medium text-indigo-700 underline" onClick={() => edit(s)}>{s.title}</button><small className="block text-gray-600">{s.collectionName || 'Bible Stories'}</small></td>
                     <td>{status(s)}</td><td>{s.playCount.toLocaleString()}</td></tr>)}</tbody></table>
-                : <p className="py-8 text-gray-600">{view === 'Analytics' ? 'Episode plays will appear here after a story is published and listeners play it.' : view === 'Publishing' ? 'Saved stories will appear here for publishing.' : 'Create your first story to start the Bedtime album.'}</p>}</>}
+                : <p className="py-8 text-gray-600">{view === 'Analytics' ? 'Episode plays will appear here after a story is published and listeners play it.' : view === 'Publishing' ? 'Saved stories will appear here for publishing.' : (filter?'No stories in this collection yet.':'Create your first story to start the Bedtime album.')}</p>}</>}
             {!catalog && !error && <p className="py-4">Loading stories…</p>}
         </div>}
         {draft && <fieldset disabled={!!busy} className="space-y-5 rounded-xl border bg-white p-6">
             <button className="text-indigo-700 underline" onClick={() => edit(null)}>Back to {view.toLowerCase()}</button>
             <h2 className="text-2xl font-semibold">{draft.revision ? 'Edit story' : 'New story'}</h2>
             <label className="block">Story title<input maxLength={200} className={inputStyle} value={draft.title} onChange={e => change({ title: e.target.value })}/></label>
+            <label className="block">Story collection<select className={inputStyle} value={draft.collectionName||'Bible Stories'} onChange={e=>change({collectionName:e.target.value})}>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
             <label className="block">Scripture reference<input maxLength={200} className={inputStyle} placeholder="Luke 2:1–20" value={draft.scripture} onChange={e => change({ scripture: e.target.value })}/></label>
             <label className="block">Narration script<textarea rows={9} maxLength={50000} className={inputStyle} placeholder="Write the story, reflection, and closing prayer…" value={draft.script} onChange={e => change({ script: e.target.value })}/></label>
             <div className="space-y-3"><label className="block">Narrator<select className={inputStyle} value={draft.voiceId} onChange={e => change({ voiceId: e.target.value })}>
@@ -178,7 +187,7 @@ export default function BedtimeStudio() {
             <div className="flex flex-wrap items-center gap-3"><button className={buttonStyle} disabled={!dirty || !draft.title.trim()} onClick={save}>Save draft</button>
             <button className="rounded-lg bg-indigo-700 px-4 py-2 text-white disabled:opacity-50" disabled={dirty || !draft.revision || !draft.audioUrl || !draft.coverImage || active?.publishedRevision === draft.revision} onClick={publish}>Publish to album</button>
             <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : active ? status(active) : ''}</span></div>
-            {draft.revision > 0 && !dirty && <BedtimeProduction voices={voices} storyId={draft._id} refresh={async () => {
+            {draft.revision > 0 && !dirty && <BedtimeProduction collections={collections} voices={voices} storyId={draft._id} refresh={async () => {
                 const {data}=await apiClient.get<Catalog>(endpoint);
                 setCatalog(data);
                 const updated=data.stories.find(s=>s._id===draft._id);
@@ -187,5 +196,6 @@ export default function BedtimeStudio() {
         </fieldset>}
     </section></main></div>;
 }
+
 
 
