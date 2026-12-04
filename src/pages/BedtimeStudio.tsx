@@ -23,7 +23,7 @@ interface Draft {
 }
 interface Story extends Draft { publishedRevision: number; playCount: number }
 interface Catalog { collections?:string[]; stories: Story[]; albumId: string }
-interface Voice { voiceId: string; name: string; customName?: string; enabled?: boolean }
+interface Voice { previewUrl?: string; voiceId: string; name: string; customName?: string; enabled?: boolean }
 const endpoint = '/api/bedtime-studio';
 const inputStyle = 'block w-full rounded-lg border p-2 mt-1 font-normal';
 const buttonStyle = 'rounded-lg border bg-white px-4 py-2 disabled:opacity-50';
@@ -126,6 +126,8 @@ export default function BedtimeStudio() {
     const visibleStories = catalog?.stories.filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
     const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
     const active = catalog?.stories.find(s => s._id === draft?._id);
+    const [auditionId, setAuditionId] = useState('');
+    const audition = voices.find(v => v.voiceId === (auditionId || draft?.voiceId)) || voices.find(v => v.previewUrl);
     return <div className="bedtime-workspace">
         <header className="bedtime-top"><div className="bedtime-brand"><Moon fill="currentColor" size={24}/> Little Light</div>
             <WorkspaceSwitcher active="bedtime"/>
@@ -175,6 +177,14 @@ export default function BedtimeStudio() {
             <label className="block">Narration script<textarea rows={9} maxLength={50000} className={inputStyle} placeholder="Write the story, reflection, and closing prayer…" value={draft.script} onChange={e => change({ script: e.target.value })}/></label>
             <div className="space-y-3"><label className="block">Narrator<select className={inputStyle} value={draft.voiceId} onChange={e => change({ voiceId: e.target.value })}>
                 <option value="">Choose a voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.customName || v.name}</option>)}</select></label>
+                <details className="space-y-2" open>
+                    <summary>Audition ElevenLabs voices</summary>
+                    <label className="block">Preview voice<select className={inputStyle} value={audition?.voiceId || ''} onChange={e => setAuditionId(e.target.value)}>
+                        {voices.map(v => <option key={v.voiceId} value={v.voiceId}>{v.customName || v.name}</option>)}
+                    </select></label>
+                    {audition?.previewUrl ? <audio key={audition.voiceId} aria-label="ElevenLabs voice sample" controls preload="none" src={audition.previewUrl} /> : <p>No recorded sample is available for this voice.</p>}
+                    {audition && audition.voiceId !== draft.voiceId && <button type="button" className={buttonStyle} onClick={() => change({voiceId: audition.voiceId})}>Use this narrator</button>}
+                </details>
                 {voiceError && <p>{voiceError} <button className="underline" onClick={loadVoices}>Retry</button></p>}
                 <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate v4 narration</button>
                 <label className="block">Upload narration<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
