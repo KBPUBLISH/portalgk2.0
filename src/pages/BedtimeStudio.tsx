@@ -3,11 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import WorkspaceSwitcher from '../components/WorkspaceSwitcher';
 import { useAuth } from '../contexts/AuthContext';
 import './BedtimeWorkspace.css';
+import BedtimeProduction from '../components/BedtimeProduction';
 import axios from 'axios';
 import { Moon, Plus } from 'lucide-react';
 import apiClient, { getMediaUrl } from '../services/apiClient';
 
 interface Draft {
+    duration?: number;
+    productionPlan?: {music:string;cover:string;cues:{prompt:string;fraction:number}[]};
     _id: string;
     title: string;
     scripture: string;
@@ -138,6 +141,7 @@ export default function BedtimeStudio() {
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
+        {view === 'Stories' && !draft && <BedtimeProduction voices={voices} refresh={refresh}/>}
         {!draft && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
@@ -167,12 +171,21 @@ export default function BedtimeStudio() {
                 <label className="block">Upload narration<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
                 {draft.audioUrl && <audio aria-label="Narration preview" controls className="w-full" src={getMediaUrl(draft.audioUrl)}/>}
             </div>
+            {draft.duration && <p>Produced duration: {Math.floor(draft.duration/60)}m {Math.round(draft.duration%60)}s</p>}
+            {draft.productionPlan && <details><summary>Production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>Effect at {Math.round(cue.fraction*100)}%: {cue.prompt}</p>)}</details>}
             <label className="block">Story cover<input type="file" accept="image/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,false); }}/></label>
             {draft.coverImage && <img className="h-24 rounded-lg" src={getMediaUrl(draft.coverImage)} alt="Story cover preview"/>}
             <div className="flex flex-wrap items-center gap-3"><button className={buttonStyle} disabled={!dirty || !draft.title.trim()} onClick={save}>Save draft</button>
             <button className="rounded-lg bg-indigo-700 px-4 py-2 text-white disabled:opacity-50" disabled={dirty || !draft.revision || !draft.audioUrl || !draft.coverImage || active?.publishedRevision === draft.revision} onClick={publish}>Publish to album</button>
             <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : active ? status(active) : ''}</span></div>
+            {draft.revision > 0 && !dirty && <BedtimeProduction voices={voices} storyId={draft._id} refresh={async () => {
+                const {data}=await apiClient.get<Catalog>(endpoint);
+                setCatalog(data);
+                const updated=data.stories.find(s=>s._id===draft._id);
+                if(updated && updated.revision>draft.revision) setDraft(updated);
+            }}/>}
         </fieldset>}
     </section></main></div>;
 }
+
 
