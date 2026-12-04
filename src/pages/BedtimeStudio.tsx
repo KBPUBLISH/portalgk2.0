@@ -11,6 +11,7 @@ import apiClient, { getMediaUrl } from '../services/apiClient';
 interface Draft {
     collectionName?:string;
     duration?: number;
+    lastProductionBatch?: string;
     productionPlan?: {music:string;cover:string;cues:{prompt:string;fraction:number;anchor?:string}[]};
     _id: string;
     title: string;
@@ -137,6 +138,7 @@ export default function BedtimeStudio() {
     const active = catalog?.stories.find(s => s._id === draft?._id);
     const [auditionId, setAuditionId] = useState('');
     const audition = voices.find(v => v.voiceId === (auditionId || draft?.voiceId)) || voices.find(v => v.previewUrl);
+    const mixId = draft?.audioUrl.match(/\/mix-([a-f0-9]+)\.mp3(?:[?#]|$)/i)?.[1];
     return <div className="bedtime-workspace">
         <header className="bedtime-top"><div className="bedtime-brand"><Moon fill="currentColor" size={24}/> Little Light</div>
             <WorkspaceSwitcher active="bedtime"/>
@@ -197,7 +199,7 @@ export default function BedtimeStudio() {
                 {voiceError && <p>{voiceError} <button className="underline" onClick={loadVoices}>Retry</button></p>}
                 <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate v4 narration</button>
                 <label className="block">Upload narration<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
-                {draft.audioUrl && <audio aria-label="Narration preview" controls className="w-full" src={getMediaUrl(draft.audioUrl)}/>}
+                {draft.audioUrl && <div><strong>{mixId ? "Complete episode mix" : draft.audioUrl.includes("/bedtime/voiceovers/") ? "Voice-only narration" : "Story audio"}</strong>{mixId && <p>Mix version {mixId.slice(0,8)}{draft.lastProductionBatch && <> · Production run {draft.lastProductionBatch.slice(-8)}</>}</p>}<audio key={draft.audioUrl + (mixId ? draft.lastProductionBatch || "" : "")} aria-label={mixId ? "Complete episode mix" : "Story audio"} controls className="w-full" src={getMediaUrl(draft.audioUrl)}/></div>}
             </div>
             {draft.duration && <p>Produced duration: {Math.floor(draft.duration/60)}m {Math.round(draft.duration%60)}s</p>}
             <button className={buttonStyle} disabled={!!busy || dirty || !draft.revision || !draft.script.trim()} onClick={placeEffects}>Place sound effects</button>
