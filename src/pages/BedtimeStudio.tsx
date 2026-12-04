@@ -128,10 +128,11 @@ export default function BedtimeStudio() {
             setMessage('Narration ready to preview. Save the draft to keep it.');
         });
     }
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
     const navigate = useNavigate();
     const { logout } = useAuth();
-    const view = pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
+    const creating = pathname.endsWith('/create') || new URLSearchParams(search).has('create');
+    const view = creating ? 'Create' : pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
     const collections=catalog?.collections || ['Bible Stories','Faith-Filled Fiction','Peaceful Music'];
     const visibleStories = catalog?.stories.filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
     const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
@@ -150,20 +151,21 @@ export default function BedtimeStudio() {
         <main className="bedtime-main">
         <div className="bedtime-hero"><div><p>Godly Kids Bedtime</p><h1>Bedtime Studio</h1></div></div>
         <nav aria-label="Bedtime navigation" className="bedtime-tabs">
-            {(['Stories','Publishing','Analytics'] as const).map(name => <a key={name}
-                href={name === 'Stories' ? '/bedtime' : '/bedtime/' + name.toLowerCase()}
+            {(['Stories','Create','Publishing','Analytics'] as const).map(name => <a key={name}
+                href={name === 'Stories' ? '/bedtime' : name === 'Create' ? '/bedtime?create=1' : '/bedtime/' + name.toLowerCase()}
                 aria-current={name === view ? 'page' : undefined}>{name}</a>)}
         </nav>
         <section className="space-y-5">
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
-        {view === 'Stories' && !draft && <BedtimeProduction collections={collections.filter(name=>name!=='Peaceful Music')} voices={voices} refresh={refresh}/>}
-        {!draft && <div className="rounded-xl border bg-white p-5">
+        {view === 'Create' && !draft && <div className="flex gap-3"><button className={buttonStyle} onClick={()=>edit(newDraft())}>Create manually</button><button className={buttonStyle} disabled={!!busy} onClick={()=>run('Queuing starter episodes',async()=>{await apiClient.post(endpoint+'/production/starter-episodes');setMessage('Starter episodes queued for review.');})}>Queue collection starters</button></div>}
+        {view === 'Create' && !draft && <BedtimeProduction collections={collections.filter(name=>name!=='Peaceful Music')} voices={voices} refresh={refresh}/>}
+        {!draft && view!=='Create' && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
                 <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', refresh)}>Refresh</button>
-                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit({...newDraft(),collectionName:filter||'Bible Stories'})}><Plus className="inline" size={16}/> {filter==='Peaceful Music'?'New music track':'New story'}</button>}</div>
+                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => filter==='Peaceful Music' ? edit({...newDraft(),collectionName:filter}) : navigate('/bedtime?create=1')}><Plus className="inline" size={16}/> {filter==='Peaceful Music'?'New music track':'Create'}</button>}</div>
             </div>
             {catalog && <><div className="my-4 flex flex-wrap items-end gap-3">
                 <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
@@ -178,7 +180,10 @@ export default function BedtimeStudio() {
             <button className={buttonStyle} disabled={!!busy}>Make translation available</button></form>)}</section>}
             {view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
             {view === 'Analytics' && <p className="my-4">{published.reduce((total,s) => total + s.playCount, 0).toLocaleString()} recorded plays across {published.length} published stories</p>}
-            {visibleStories.length ? <table className="w-full text-left">
+            {visibleStories.length && view==='Stories' ? <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">{visibleStories.map(s=><button key={s._id} className="overflow-hidden rounded-xl border bg-white text-left shadow-sm hover:border-indigo-500" onClick={()=>edit(s)}>
+                {s.coverImage?<img src={getMediaUrl(s.coverImage)} alt="" loading="lazy" className="aspect-square w-full object-cover"/>:<div className="grid aspect-square place-items-center bg-indigo-950 text-amber-200"><Moon size={40}/></div>}
+                <div className="p-3"><small>{s.collectionName || 'Bible Stories'}</small><h3 className="font-semibold">{s.title}</h3><small>{status(s)}</small></div>
+            </button>)}</div> : visibleStories.length ? <table className="w-full text-left">
                 <thead><tr>{['Story','Publishing status','Episode plays'].map(x => <th className="py-3" key={x}>{x}</th>)}</tr></thead>
                 <tbody>{visibleStories.map(s => <tr key={s._id} className="border-t">
                     <td className="py-3"><button disabled={!!busy} className="text-left font-medium text-indigo-700 underline" onClick={() => edit(s)}>{s.title}</button><small className="block text-gray-600">{s.collectionName || 'Bible Stories'}</small></td>
