@@ -122,6 +122,9 @@ function App() {
             <Route path="profile" element={<CreatorProfile />} />
           </Route>
           
+          <Route path="/bedtime" element={<ProtectedRoute><BedtimeStudio /></ProtectedRoute>} />
+          <Route path="/bedtime/publishing" element={<ProtectedRoute><BedtimeStudio /></ProtectedRoute>} />
+          <Route path="/bedtime/analytics" element={<ProtectedRoute><BedtimeStudio /></ProtectedRoute>} />
           {/* Admin Portal - Protected */}
           <Route path="/" element={
             <ProtectedRoute>
@@ -129,7 +132,6 @@ function App() {
             </ProtectedRoute>
           }>
             <Route index element={<Dashboard />} />
-            <Route path="bedtime" element={<BedtimeStudio />} />
             <Route path="books" element={<Books />} />
             <Route path="books/new" element={<BookForm />} />
             <Route path="books/edit/:bookId" element={<BookEdit />} />
@@ -210,3 +212,4 @@ function App() {
 }
 
 export default App;
+

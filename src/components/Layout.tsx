@@ -1,6 +1,7 @@
+import WorkspaceSwitcher from './WorkspaceSwitcher';
 import React, { useMemo } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Moon, Book, BookOpen, Music, Layout as LayoutIcon, Home, Tag, Volume2, Gamepad2, Video, LogOut, Bell, Music2, Star, CalendarDays, BarChart3, Library, Sparkles, TrendingUp, Radio, Mail, Heart, Users, ClipboardCheck, ShoppingCart, BookHeart, Disc, Image, Mic, Map, Film, Church, AudioLines, Gift, Compass, Headphones, type LucideIcon } from 'lucide-react';
+import { Book, BookOpen, Music, Layout as LayoutIcon, Home, Tag, Volume2, Gamepad2, Video, LogOut, Bell, Music2, Star, CalendarDays, BarChart3, Library, Sparkles, TrendingUp, Radio, Mail, Heart, Users, ClipboardCheck, ShoppingCart, BookHeart, Disc, Image, Mic, Map, Film, Church, AudioLines, Gift, Compass, Headphones, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
 type NavItem = {
@@ -52,7 +53,6 @@ const navSections: NavSection[] = [
             { path: '/background-music', icon: Disc, label: 'Story Music' },
             { path: '/story-backgrounds', icon: Image, label: 'Story Backgrounds' },
             { path: '/voices', icon: Volume2, label: 'Voices' },
-            { path: '/bedtime', icon: Moon, label: 'Godly Kids Bedtime' },
             { path: '/audio-studio', icon: AudioLines, label: 'Audio Studio' },
             { path: '/music', icon: Music2, label: 'App & UI Music' },
             { path: '/radio', icon: Radio, label: 'Radio' },
@@ -122,6 +122,7 @@ const Layout: React.FC = () => {
                         <LayoutIcon className="w-7 h-7" />
                         Portal
                     </h1>
+                    <div className="mt-4"><WorkspaceSwitcher active="kids"/></div>
                 </div>
                 <nav className="flex-1 overflow-y-auto py-3">
                     {navSections.map((section) => (
@@ -166,3 +167,4 @@ const Layout: React.FC = () => {
 };
 
 export default Layout;
+
