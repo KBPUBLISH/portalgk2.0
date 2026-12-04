@@ -23,7 +23,7 @@ interface Draft {
     revision: number;
 }
 interface Story extends Draft { publishedRevision: number; playCount: number }
-interface Catalog { collections?:string[]; stories: Story[]; albumId: string }
+interface Catalog { translationRequests?: {_id:string;sourceTitle:string;language:string;sourceRevision:number}[]; collections?:string[]; stories: Story[]; albumId: string }
 interface Voice { previewUrl?: string; voiceId: string; name: string; customName?: string; enabled?: boolean }
 const endpoint = '/api/bedtime-studio';
 const inputStyle = 'block w-full rounded-lg border p-2 mt-1 font-normal';
@@ -169,7 +169,14 @@ export default function BedtimeStudio() {
                 <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
                 {view==='Stories' && <details><summary className="cursor-pointer text-indigo-700">Create collection</summary><label>Collection name<input className={inputStyle} value={newCollection} maxLength={80} onChange={e=>setNewCollection(e.target.value)}/></label>
                 <button className={buttonStyle} disabled={!!busy||!newCollection.trim()} onClick={()=>run('Creating collection',async()=>{const {data}=await apiClient.post(endpoint+'/collections',{name:newCollection});await refresh();setFilter(data.name);setNewCollection('');})}>Create collection</button></details>}
-            </div>{view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
+            </div>{view === 'Publishing' && !!catalog.translationRequests?.length && <section><h2>Translation requests</h2>{catalog.translationRequests.map(req=><form key={req._id} onSubmit={event=>{
+                event.preventDefault();const fields=new FormData(event.currentTarget);
+                void run('Saving translation',async()=>{await apiClient.put(endpoint+'/translations/'+encodeURIComponent(req._id),{title:fields.get('title'),audioUrl:fields.get('audioUrl')});await refresh();});
+            }}><strong>{req.sourceTitle} · {({zh:'Mandarin Chinese',hi:'Hindi',es:'Spanish',ar:'Arabic',fr:'French',bn:'Bengali',pt:'Portuguese',ru:'Russian',id:'Indonesian'} as Record<string,string>)[req.language] || req.language}</strong>
+            <input className={inputStyle} required name="title" aria-label="Translated title" placeholder="Translated title"/>
+            <input className={inputStyle} required name="audioUrl" type="url" aria-label="Translated audio URL" placeholder="HTTPS audio URL"/>
+            <button className={buttonStyle} disabled={!!busy}>Make translation available</button></form>)}</section>}
+            {view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
             {view === 'Analytics' && <p className="my-4">{published.reduce((total,s) => total + s.playCount, 0).toLocaleString()} recorded plays across {published.length} published stories</p>}
             {visibleStories.length ? <table className="w-full text-left">
                 <thead><tr>{['Story','Publishing status','Episode plays'].map(x => <th className="py-3" key={x}>{x}</th>)}</tr></thead>
