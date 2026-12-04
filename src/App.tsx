@@ -1,3 +1,4 @@
+import BibleStudyAnalytics from './pages/BibleStudyAnalytics';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -156,6 +157,7 @@ function App() {
             <Route path="music" element={<MusicManagement />} />
             <Route path="featured" element={<FeaturedContent />} />
             <Route path="new-user-welcome" element={<NewUserWelcome />} />
+            <Route path="bible-studies" element={<BibleStudyAnalytics />} />
             <Route path="analytics" element={<AnalyticsDashboard />} />
             <Route path="ai-insights" element={<AiInsights />} />
             <Route path="onboarding-analytics" element={<OnboardingAnalytics />} />

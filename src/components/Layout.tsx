@@ -21,6 +21,7 @@ const navSections: NavSection[] = [
         title: 'Overview',
         items: [
             { path: '/', icon: Home, label: 'Dashboard' },
+            { path: '/bible-studies', icon: BarChart3, label: 'Daily Bible Studies' },
             { path: '/analytics', icon: BarChart3, label: 'Content Analytics' },
             { path: '/new-tutorial', icon: Compass, label: 'Onboarding & Island' },
             { path: '/onboarding-analytics', icon: TrendingUp, label: 'Earlier onboarding' },
