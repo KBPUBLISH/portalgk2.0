@@ -8,6 +8,7 @@ import CreatorLayout from './components/CreatorLayout';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import BedtimeStudio from './pages/BedtimeStudio';
 import Dashboard from './pages/Dashboard';
 import Books from './pages/Books';
 import BookForm from './pages/BookForm';
@@ -128,6 +129,7 @@ function App() {
             </ProtectedRoute>
           }>
             <Route index element={<Dashboard />} />
+            <Route path="bedtime" element={<BedtimeStudio />} />
             <Route path="books" element={<Books />} />
             <Route path="books/new" element={<BookForm />} />
             <Route path="books/edit/:bookId" element={<BookEdit />} />
