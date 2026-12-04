@@ -11,7 +11,7 @@ import apiClient, { getMediaUrl } from '../services/apiClient';
 interface Draft {
     collectionName?:string;
     duration?: number;
-    productionPlan?: {music:string;cover:string;cues:{prompt:string;fraction:number}[]};
+    productionPlan?: {music:string;cover:string;cues:{prompt:string;fraction:number;anchor?:string}[]};
     _id: string;
     title: string;
     scripture: string;
@@ -191,7 +191,7 @@ export default function BedtimeStudio() {
                 {draft.audioUrl && <audio aria-label="Narration preview" controls className="w-full" src={getMediaUrl(draft.audioUrl)}/>}
             </div>
             {draft.duration && <p>Produced duration: {Math.floor(draft.duration/60)}m {Math.round(draft.duration%60)}s</p>}
-            {draft.productionPlan && <details><summary>Production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>Effect at {Math.round(cue.fraction*100)}%: {cue.prompt}</p>)}</details>}
+            {draft.productionPlan && <details><summary>Production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>{cue.anchor ? <strong>“{cue.anchor}”</strong> : <strong>About {Math.round(cue.fraction*100)}% through</strong>} — {cue.prompt}</p>)}</details>}
             <label className="block">Story cover<input type="file" accept="image/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,false); }}/></label>
             {draft.coverImage && <img className="h-24 rounded-lg" src={getMediaUrl(draft.coverImage)} alt="Story cover preview"/>}
             <div className="flex flex-wrap items-center gap-3"><button className={buttonStyle} disabled={!dirty || !draft.title.trim()} onClick={save}>Save draft</button>
