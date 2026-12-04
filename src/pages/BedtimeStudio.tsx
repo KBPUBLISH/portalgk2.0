@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import WorkspaceSwitcher from '../components/WorkspaceSwitcher';
+import { useAuth } from '../contexts/AuthContext';
+import './BedtimeWorkspace.css';
 import axios from 'axios';
 import { Moon, Plus } from 'lucide-react';
 import apiClient, { getMediaUrl } from '../services/apiClient';
@@ -108,32 +112,50 @@ export default function BedtimeStudio() {
             setMessage('Narration ready to preview. Save the draft to keep it.');
         });
     }
+    const { pathname } = useLocation();
+    const navigate = useNavigate();
+    const { logout } = useAuth();
+    const view = pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
+    const visibleStories = catalog?.stories.filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
+    const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
     const active = catalog?.stories.find(s => s._id === draft?._id);
-    return <section className="mx-auto max-w-5xl space-y-5">
-        <header className="rounded-2xl bg-indigo-950 p-6 text-white">
-            <div className="flex items-center gap-2 text-amber-200"><Moon size={19}/> Godly Kids Bedtime</div>
-            <h1 className="mt-2 text-3xl font-bold">Audio studio</h1>
+    return <div className="bedtime-workspace">
+        <header className="bedtime-top"><div className="bedtime-brand"><Moon fill="currentColor" size={24}/> Little Light</div>
+            <WorkspaceSwitcher active="bedtime"/>
+            <button className="bedtime-signout" onClick={() => {
+                if (dirty && !window.confirm('Discard unsaved changes and sign out?')) return;
+                logout(); navigate('/login');
+            }}>Sign out</button>
         </header>
+        <main className="bedtime-main">
+        <div className="bedtime-hero"><div><p>Godly Kids Bedtime</p><h1>Bedtime Studio</h1></div></div>
+        <nav aria-label="Bedtime navigation" className="bedtime-tabs">
+            {(['Stories','Publishing','Analytics'] as const).map(name => <a key={name}
+                href={name === 'Stories' ? '/bedtime' : '/bedtime/' + name.toLowerCase()}
+                aria-current={name === view ? 'page' : undefined}>{name}</a>)}
+        </nav>
+        <section className="space-y-5">
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
         {!draft && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">Bedtime stories</h2>
+                <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
                 <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', refresh)}>Refresh</button>
-                <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit(newDraft())}><Plus className="inline" size={16}/> New story</button></div>
+                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit(newDraft())}><Plus className="inline" size={16}/> New story</button>}</div>
             </div>
-            {catalog && <><p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>
-            {catalog.stories.length ? <table className="w-full text-left">
+            {catalog && <>{view === 'Publishing' && <p className="my-3 text-sm text-gray-600">Album ID for the bedtime app <code className="select-all">{catalog.albumId}</code></p>}
+            {view === 'Analytics' && <p className="my-4">{published.reduce((total,s) => total + s.playCount, 0).toLocaleString()} recorded plays across {published.length} published stories</p>}
+            {visibleStories.length ? <table className="w-full text-left">
                 <thead><tr>{['Story','Publishing status','Episode plays'].map(x => <th className="py-3" key={x}>{x}</th>)}</tr></thead>
-                <tbody>{catalog.stories.map(s => <tr key={s._id} className="border-t">
+                <tbody>{visibleStories.map(s => <tr key={s._id} className="border-t">
                     <td className="py-3"><button disabled={!!busy} className="text-left font-medium text-indigo-700 underline" onClick={() => edit(s)}>{s.title}</button></td>
                     <td>{status(s)}</td><td>{s.playCount.toLocaleString()}</td></tr>)}</tbody></table>
-                : <p className="py-8 text-gray-600">Create your first story to start the Bedtime album.</p>}</>}
+                : <p className="py-8 text-gray-600">{view === 'Analytics' ? 'Episode plays will appear here after a story is published and listeners play it.' : view === 'Publishing' ? 'Saved stories will appear here for publishing.' : 'Create your first story to start the Bedtime album.'}</p>}</>}
             {!catalog && !error && <p className="py-4">Loading stories…</p>}
         </div>}
         {draft && <fieldset disabled={!!busy} className="space-y-5 rounded-xl border bg-white p-6">
-            <button className="text-indigo-700 underline" onClick={() => edit(null)}>Back to stories</button>
+            <button className="text-indigo-700 underline" onClick={() => edit(null)}>Back to {view.toLowerCase()}</button>
             <h2 className="text-2xl font-semibold">{draft.revision ? 'Edit story' : 'New story'}</h2>
             <label className="block">Story title<input maxLength={200} className={inputStyle} value={draft.title} onChange={e => change({ title: e.target.value })}/></label>
             <label className="block">Scripture reference<input maxLength={200} className={inputStyle} placeholder="Luke 2:1–20" value={draft.scripture} onChange={e => change({ scripture: e.target.value })}/></label>
@@ -151,5 +173,6 @@ export default function BedtimeStudio() {
             <button className="rounded-lg bg-indigo-700 px-4 py-2 text-white disabled:opacity-50" disabled={dirty || !draft.revision || !draft.audioUrl || !draft.coverImage || active?.publishedRevision === draft.revision} onClick={publish}>Publish to album</button>
             <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : active ? status(active) : ''}</span></div>
         </fieldset>}
-    </section>;
+    </section></main></div>;
 }
+
