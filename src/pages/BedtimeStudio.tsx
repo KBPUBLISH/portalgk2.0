@@ -132,7 +132,7 @@ export default function BedtimeStudio() {
     const navigate = useNavigate();
     const { logout } = useAuth();
     const view = pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
-    const collections=catalog?.collections || ['Bible Stories','Stories of Faith','Faith-Filled Fiction'];
+    const collections=catalog?.collections || ['Bible Stories','Faith-Filled Fiction','Peaceful Music'];
     const visibleStories = catalog?.stories.filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
     const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
     const active = catalog?.stories.find(s => s._id === draft?._id);
@@ -158,12 +158,12 @@ export default function BedtimeStudio() {
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
-        {view === 'Stories' && !draft && <BedtimeProduction collections={collections} voices={voices} refresh={refresh}/>}
+        {view === 'Stories' && !draft && <BedtimeProduction collections={collections.filter(name=>name!=='Peaceful Music')} voices={voices} refresh={refresh}/>}
         {!draft && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
                 <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', refresh)}>Refresh</button>
-                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit({...newDraft(),collectionName:filter||'Bible Stories'})}><Plus className="inline" size={16}/> New story</button>}</div>
+                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => edit({...newDraft(),collectionName:filter||'Bible Stories'})}><Plus className="inline" size={16}/> {filter==='Peaceful Music'?'New music track':'New story'}</button>}</div>
             </div>
             {catalog && <><div className="my-4 flex flex-wrap items-end gap-3">
                 <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
@@ -192,8 +192,8 @@ export default function BedtimeStudio() {
             <label className="block">Story title<input maxLength={200} className={inputStyle} value={draft.title} onChange={e => change({ title: e.target.value })}/></label>
             <label className="block">Story collection<select className={inputStyle} value={draft.collectionName||'Bible Stories'} onChange={e=>change({collectionName:e.target.value})}>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
             <label className="block">Scripture reference<input maxLength={200} className={inputStyle} placeholder="Luke 2:1–20" value={draft.scripture} onChange={e => change({ scripture: e.target.value })}/></label>
-            <label className="block">Narration script<textarea rows={9} maxLength={50000} className={inputStyle} placeholder="Write the story, reflection, and closing prayer…" value={draft.script} onChange={e => change({ script: e.target.value })}/></label>
-            <div className="space-y-3"><label className="block">Narrator<select className={inputStyle} value={draft.voiceId} onChange={e => change({ voiceId: e.target.value })}>
+            {draft.collectionName!=='Peaceful Music' && <><label className="block">Narration script<textarea rows={9} maxLength={50000} className={inputStyle} placeholder="Write the story, reflection, and closing prayer…" value={draft.script} onChange={e => change({ script: e.target.value })}/></label></>}
+            <div className="space-y-3">{draft.collectionName!=='Peaceful Music' && <><label className="block">Narrator<select className={inputStyle} value={draft.voiceId} onChange={e => change({ voiceId: e.target.value })}>
                 <option value="">Choose a voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.customName || v.name}</option>)}</select></label>
                 <details className="space-y-2" open>
                     <summary>Audition ElevenLabs voices</summary>
@@ -204,19 +204,19 @@ export default function BedtimeStudio() {
                     {audition && audition.voiceId !== draft.voiceId && <button type="button" className={buttonStyle} onClick={() => change({voiceId: audition.voiceId})}>Use this narrator</button>}
                 </details>
                 {voiceError && <p>{voiceError} <button className="underline" onClick={loadVoices}>Retry</button></p>}
-                <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate v4 narration</button>
-                <label className="block">Upload narration<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
+                <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate v4 narration</button></>}
+                <label className="block">{draft.collectionName==='Peaceful Music'?'Upload instrumental track':'Upload narration'}<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
                 {draft.audioUrl && <div><strong>{mixId ? "Complete episode mix" : draft.audioUrl.includes("/bedtime/voiceovers/") ? "Voice-only narration" : "Story audio"}</strong>{mixId && <p>Mix version {mixId.slice(0,8)}{draft.lastProductionBatch && <> · Production run {draft.lastProductionBatch.slice(-8)}</>}</p>}<audio key={draft.audioUrl + (mixId ? draft.lastProductionBatch || "" : "")} aria-label={mixId ? "Complete episode mix" : "Story audio"} controls className="w-full" src={getMediaUrl(draft.audioUrl)}/></div>}
             </div>
             {draft.duration && <p>Produced duration: {Math.floor(draft.duration/60)}m {Math.round(draft.duration%60)}s</p>}
-            <button className={buttonStyle} disabled={!!busy || dirty || !draft.revision || !draft.script.trim()} onClick={placeEffects}>Place sound effects</button>
+            {draft.collectionName!=='Peaceful Music' && <button className={buttonStyle} disabled={!!busy || dirty || !draft.revision || !draft.script.trim()} onClick={placeEffects}>Place sound effects</button>}
             {draft.productionPlan && <details open><summary>Sound cues & production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>{cue.anchor ? <strong>“{cue.anchor}”</strong> : <strong>About {Math.round(cue.fraction*100)}% through</strong>} — {cue.prompt}</p>)}</details>}
             <label className="block">Story cover<input type="file" accept="image/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,false); }}/></label>
             {draft.coverImage && <img className="h-24 rounded-lg" src={getMediaUrl(draft.coverImage)} alt="Story cover preview"/>}
             <div className="flex flex-wrap items-center gap-3"><button className={buttonStyle} disabled={!dirty || !draft.title.trim()} onClick={save}>Save draft</button>
             <button className="rounded-lg bg-indigo-700 px-4 py-2 text-white disabled:opacity-50" disabled={dirty || !draft.revision || !draft.audioUrl || !draft.coverImage || active?.publishedRevision === draft.revision} onClick={publish}>Publish to album</button>
             <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : active ? status(active) : ''}</span></div>
-            {draft.revision > 0 && !dirty && <BedtimeProduction collections={collections} voices={voices} storyId={draft._id} refresh={async () => {
+            {draft.collectionName!=='Peaceful Music' && draft.revision > 0 && !dirty && <BedtimeProduction collections={collections} voices={voices} storyId={draft._id} refresh={async () => {
                 const {data}=await apiClient.get<Catalog>(endpoint);
                 setCatalog(data);
                 const updated=data.stories.find(s=>s._id===draft._id);
