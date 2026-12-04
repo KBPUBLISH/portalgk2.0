@@ -92,6 +92,15 @@ export default function BedtimeStudio() {
             await refresh();
         });
     }
+    async function placeEffects() {
+        if (!draft || dirty) return;
+        await run('Placing sound effects', async () => {
+            const {data} = await apiClient.post<Draft>(endpoint+'/production/effects/'+draft._id, {revision:draft.revision}, {timeout:320000});
+            setDraft(data);
+            setMessage('Sound effect prompts placed. Review the cue sheet below.');
+            await refresh();
+        });
+    }
     async function publish() {
         if (!draft || dirty) return;
         await run('Publishing', async () => {
@@ -191,7 +200,8 @@ export default function BedtimeStudio() {
                 {draft.audioUrl && <audio aria-label="Narration preview" controls className="w-full" src={getMediaUrl(draft.audioUrl)}/>}
             </div>
             {draft.duration && <p>Produced duration: {Math.floor(draft.duration/60)}m {Math.round(draft.duration%60)}s</p>}
-            {draft.productionPlan && <details><summary>Production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>{cue.anchor ? <strong>“{cue.anchor}”</strong> : <strong>About {Math.round(cue.fraction*100)}% through</strong>} — {cue.prompt}</p>)}</details>}
+            <button className={buttonStyle} disabled={!!busy || dirty || !draft.revision || !draft.script.trim()} onClick={placeEffects}>Place sound effects</button>
+            {draft.productionPlan && <details open><summary>Sound cues & production prompts</summary><p>Music: {draft.productionPlan.music}</p><p>Cover: {draft.productionPlan.cover}</p>{draft.productionPlan.cues.map((cue,i)=><p key={i}>{cue.anchor ? <strong>“{cue.anchor}”</strong> : <strong>About {Math.round(cue.fraction*100)}% through</strong>} — {cue.prompt}</p>)}</details>}
             <label className="block">Story cover<input type="file" accept="image/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,false); }}/></label>
             {draft.coverImage && <img className="h-24 rounded-lg" src={getMediaUrl(draft.coverImage)} alt="Story cover preview"/>}
             <div className="flex flex-wrap items-center gap-3"><button className={buttonStyle} disabled={!dirty || !draft.title.trim()} onClick={save}>Save draft</button>
