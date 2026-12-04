@@ -19,3 +19,19 @@ export function rangeQuery(range: CalendarRange): string {
   if (+end - +start > 366 * 86400000) throw new Error('Choose at most 366 days.');
   return new URLSearchParams({ startDate: start.toISOString(), endDate: end.toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).toString();
 }
+
+// Keep the study report aligned with the browser's calendar even when the
+// browser and database have different versions of timezone rules.
+export function studyRangeQuery(range: CalendarRange): string {
+  const params = new URLSearchParams(rangeQuery(range));
+  const start = new Date(params.get('startDate')!);
+  const end = new Date(params.get('endDate')!);
+  const boundaries: number[] = [];
+  for (const day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
+    boundaries.push(+day);
+    if (boundaries.length > 91) throw new Error('Choose at most 90 days.');
+  }
+  params.set('calendarFrom', range.from);
+  params.set('dayBoundaries', boundaries.join(','));
+  return params.toString();
+}

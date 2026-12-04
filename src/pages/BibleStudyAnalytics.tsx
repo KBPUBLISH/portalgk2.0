@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {BookOpen,RefreshCw} from 'lucide-react';
 import {apiClient} from '../services/apiClient';
-import {calendarDate,recentDays,rangeQuery} from '../utils/reportingRange';
+import {calendarDate,recentDays,studyRangeQuery as rangeQuery} from '../utils/reportingRange';
 type Daily={day:string;activeUsers:number;studyStarters:number;studyCompleters:number;childCompleters:number;studiesCompleted:number;completionRate:number|null};
 type Report={daily:Daily[];totals:{activeUserDays:number;trackedActiveUserDays:number;completedUserDays:number;childStudyDays:number;studiesCompleted:number;completionRate:number|null};lessons:{lessonId:string;completions:number}[];measurement:{trackingIntroduced:string;note:string};period:{timezone:string}};
 const number=(n:number)=>n.toLocaleString();
