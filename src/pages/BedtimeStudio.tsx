@@ -109,7 +109,7 @@ export default function BedtimeStudio() {
     async function narrate() {
         if (!draft) return;
         await run('Generating narration', async () => {
-            const { data } = await apiClient.post('/api/tts/generate', { text: draft.script, voiceId: draft.voiceId });
+            const { data } = await apiClient.post(endpoint+'/production/narration', { text: draft.script, voiceId: draft.voiceId }, {timeout:320000});
             if (!data.audioUrl) throw Error('Narration returned no audio file.');
             change({ audioUrl: data.audioUrl });
             setMessage('Narration ready to preview. Save the draft to keep it.');
@@ -167,7 +167,7 @@ export default function BedtimeStudio() {
             <div className="space-y-3"><label className="block">Narrator<select className={inputStyle} value={draft.voiceId} onChange={e => change({ voiceId: e.target.value })}>
                 <option value="">Choose a voice</option>{voices.map(v => <option value={v.voiceId} key={v.voiceId}>{v.customName || v.name}</option>)}</select></label>
                 {voiceError && <p>{voiceError} <button className="underline" onClick={loadVoices}>Retry</button></p>}
-                <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate narration</button>
+                <button className={buttonStyle} disabled={!draft.voiceId || !draft.script.trim()} onClick={narrate}>Generate v4 narration</button>
                 <label className="block">Upload narration<input type="file" accept="audio/*" className={inputStyle} onChange={e => { const f=e.target.files?.[0]; e.target.value=''; if(f) void upload(f,true); }}/></label>
                 {draft.audioUrl && <audio aria-label="Narration preview" controls className="w-full" src={getMediaUrl(draft.audioUrl)}/>}
             </div>
