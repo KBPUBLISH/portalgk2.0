@@ -23,7 +23,8 @@ interface Draft {
     revision: number;
 }
 interface Story extends Draft { publishedRevision: number; playCount: number }
-interface Catalog { translationRequests?: {_id:string;sourceTitle:string;language:string;sourceRevision:number}[]; collections?:string[]; stories: Story[]; albumId: string }
+type Daypart = 'morning' | 'night';
+interface Catalog { collectionModes?:Record<string,Daypart>; translationRequests?: {_id:string;sourceTitle:string;language:string;sourceRevision:number}[]; collections?:string[]; stories: Story[]; albumId: string }
 interface Voice { previewUrl?: string; voiceId: string; name: string; customName?: string; enabled?: boolean }
 const endpoint = '/api/bedtime-studio';
 const inputStyle = 'block w-full rounded-lg border p-2 mt-1 font-normal';
@@ -44,6 +45,7 @@ function explain(error: unknown) {
 
 export default function BedtimeStudio() {
     const [filter,setFilter]=useState('');
+    const [newMode,setNewMode]=useState<Daypart>(() => new URLSearchParams(window.location.search).get('mode') === 'morning' ? 'morning' : 'night');
     const [newCollection,setNewCollection]=useState('');
     const [catalog, setCatalog] = useState<Catalog | null>(null);
     const [voices, setVoices] = useState<Voice[]>([]);
@@ -56,6 +58,7 @@ export default function BedtimeStudio() {
     async function refresh() {
         const { data } = await apiClient.get<Catalog>(endpoint);
         setCatalog(data);
+        return data;
     }
     async function loadVoices() {
         try {
@@ -134,8 +137,20 @@ export default function BedtimeStudio() {
     const creating = pathname.endsWith('/create') || new URLSearchParams(search).has('create');
     const view = creating ? 'Create' : pathname.endsWith('/analytics') ? 'Analytics' : pathname.endsWith('/publishing') ? 'Publishing' : 'Stories';
     const collections=catalog?.collections || ['Bible Stories','Faith-Filled Fiction','Peaceful Music'];
-    const visibleStories = catalog?.stories.filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
-    const published = catalog?.stories.filter(s => s.publishedRevision > 0) || [];
+    const params = new URLSearchParams(search);
+    const mode = params.get('mode');
+    const daypart = mode === 'morning' || mode === 'night' ? mode : '';
+    const modeFor = (name:string) => catalog?.collectionModes?.[name] ?? (name === 'Morning Devotions' ? 'morning' : 'night');
+    const matchingCollections = collections.filter(name => !daypart || modeFor(name) === daypart);
+    const modeQuery = daypart ? 'mode='+daypart : '';
+    function changeMode(value:string) {
+        setFilter('');
+        setNewMode(value === 'morning' ? 'morning' : 'night');
+        if (value) params.set('mode',value); else params.delete('mode');
+        navigate({pathname,search:params.toString()},{replace:true});
+    }
+    const visibleStories = catalog?.stories.filter(s=>!daypart || modeFor(s.collectionName||'Bible Stories')===daypart).filter(s=>!filter || (s.collectionName||'Bible Stories')===filter).filter(s => view !== 'Analytics' || s.publishedRevision > 0) || [];
+    const published = visibleStories.filter(s => s.publishedRevision > 0);
     const active = catalog?.stories.find(s => s._id === draft?._id);
     const [auditionId, setAuditionId] = useState('');
     const audition = voices.find(v => v.voiceId === (auditionId || draft?.voiceId)) || voices.find(v => v.previewUrl);
@@ -152,25 +167,38 @@ export default function BedtimeStudio() {
         <div className="bedtime-hero"><div><p>Godly Kids Bedtime</p><h1>Bedtime Studio</h1></div></div>
         <nav aria-label="Bedtime navigation" className="bedtime-tabs">
             {(['Stories','Create','Publishing','Analytics'] as const).map(name => <a key={name}
-                href={name === 'Stories' ? '/bedtime' : name === 'Create' ? '/bedtime?create=1' : '/bedtime/' + name.toLowerCase()}
+                href={(name === 'Stories' ? '/bedtime' : name === 'Create' ? '/bedtime?create=1' : '/bedtime/' + name.toLowerCase()) + (modeQuery ? (name === 'Create' ? '&' : '?') + modeQuery : '')}
                 aria-current={name === view ? 'page' : undefined}>{name}</a>)}
         </nav>
         <section className="space-y-5">
         {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
         {message && <p role="status" className="text-green-800">{message}</p>}
         {busy && <p role="status">{busy}…</p>}
-        {view === 'Create' && !draft && <div className="flex gap-3"><button className={buttonStyle} onClick={()=>edit(newDraft())}>Create manually</button><button className={buttonStyle} disabled={!!busy} onClick={()=>run('Queuing starter episodes',async()=>{await apiClient.post(endpoint+'/production/starter-episodes');setMessage('Starter episodes queued for review.');})}>Queue collection starters</button></div>}
-        {view === 'Create' && !draft && <BedtimeProduction collections={collections.filter(name=>name!=='Peaceful Music')} voices={voices} refresh={refresh}/>}
+        {!draft && <label className="block max-w-xs">Time of day<select className={inputStyle} value={daypart} onChange={e=>changeMode(e.target.value)}>
+            <option value="">All times</option><option value="morning">Morning</option><option value="night">Night</option>
+        </select></label>}
+        {view === 'Create' && !draft && <div className="flex gap-3"><button className={buttonStyle} disabled={!matchingCollections.length} onClick={()=>edit({...newDraft(),collectionName:matchingCollections[0]})}>Create manually</button><button className={buttonStyle} disabled={!!busy} onClick={()=>run('Queuing starter episodes',async()=>{await apiClient.post(endpoint+'/production/starter-episodes');setMessage('Starter episodes queued for review.');})}>Queue collection starters</button></div>}
+        {view === 'Create' && !draft && <BedtimeProduction collections={matchingCollections.filter(name=>name!=='Peaceful Music')} voices={voices} refresh={async()=>{await refresh();}}/>}
         {!draft && view!=='Create' && <div className="rounded-xl border bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-xl font-semibold">{view === 'Stories' ? 'Story library' : view}</h2>
-                <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', refresh)}>Refresh</button>
-                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => filter==='Peaceful Music' ? edit({...newDraft(),collectionName:filter}) : navigate('/bedtime?create=1')}><Plus className="inline" size={16}/> {filter==='Peaceful Music'?'New music track':'Create'}</button>}</div>
+                <div className="flex gap-2"><button className={buttonStyle} disabled={!!busy} onClick={() => run('Refreshing', async()=>{await refresh();})}>Refresh</button>
+                {view === 'Stories' && <button className={buttonStyle} disabled={!catalog || !!busy} onClick={() => filter==='Peaceful Music' ? edit({...newDraft(),collectionName:filter}) : navigate('/bedtime?create=1'+(modeQuery?'&'+modeQuery:''))}><Plus className="inline" size={16}/> {filter==='Peaceful Music'?'New music track':'Create'}</button>}</div>
             </div>
             {catalog && <><div className="my-4 flex flex-wrap items-end gap-3">
-                <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{collections.map(name=><option key={name}>{name}</option>)}</select></label>
+                <label>Filter by collection<select className={inputStyle} value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All collections</option>{matchingCollections.map(name=><option key={name}>{name}</option>)}</select></label>
+                {view==='Stories' && filter && <label>Collection time of day<select className={inputStyle} disabled={!!busy} value={modeFor(filter)} onChange={e=>{
+                    const value=e.target.value;
+                    void run('Saving collection',async()=>{
+                        await apiClient.put(endpoint+'/collections/daypart',{name:filter,daypart:value});
+                        await refresh();
+                        if(daypart && daypart!==value) changeMode(value);
+                        setFilter(filter);
+                    });
+                }}><option value="morning">Morning</option><option value="night">Night</option></select></label>}
                 {view==='Stories' && <details><summary className="cursor-pointer text-indigo-700">Create collection</summary><label>Collection name<input className={inputStyle} value={newCollection} maxLength={80} onChange={e=>setNewCollection(e.target.value)}/></label>
-                <button className={buttonStyle} disabled={!!busy||!newCollection.trim()} onClick={()=>run('Creating collection',async()=>{const {data}=await apiClient.post(endpoint+'/collections',{name:newCollection});await refresh();setFilter(data.name);setNewCollection('');})}>Create collection</button></details>}
+                <label>New collection time of day<select className={inputStyle} value={newMode} onChange={e=>setNewMode(e.target.value as Daypart)}><option value="morning">Morning</option><option value="night">Night</option></select></label>
+                <button className={buttonStyle} disabled={!!busy||!newCollection.trim()} onClick={()=>run('Creating collection',async()=>{const {data}=await apiClient.post(endpoint+'/collections',{name:newCollection,daypart:newMode});const updated=await refresh();const assigned=updated.collectionModes?.[data.name] || newMode;if(daypart && daypart!==assigned)changeMode(assigned);setFilter(data.name);setNewCollection('');})}>Create collection</button></details>}
             </div>{view === 'Publishing' && !!catalog.translationRequests?.length && <section><h2>Translation requests</h2>{catalog.translationRequests.map(req=><form key={req._id} onSubmit={event=>{
                 event.preventDefault();const fields=new FormData(event.currentTarget);
                 void run('Saving translation',async()=>{await apiClient.put(endpoint+'/translations/'+encodeURIComponent(req._id),{title:fields.get('title'),audioUrl:fields.get('audioUrl')});await refresh();});
@@ -188,7 +216,7 @@ export default function BedtimeStudio() {
                 <tbody>{visibleStories.map(s => <tr key={s._id} className="border-t">
                     <td className="py-3"><button disabled={!!busy} className="text-left font-medium text-indigo-700 underline" onClick={() => edit(s)}>{s.title}</button><small className="block text-gray-600">{s.collectionName || 'Bible Stories'}</small></td>
                     <td>{status(s)}</td><td>{s.playCount.toLocaleString()}</td></tr>)}</tbody></table>
-                : <p className="py-8 text-gray-600">{view === 'Analytics' ? 'Episode plays will appear here after a story is published and listeners play it.' : view === 'Publishing' ? 'Saved stories will appear here for publishing.' : (filter?'No stories in this collection yet.':'Create your first story to start the Bedtime album.')}</p>}</>}
+                : <p className="py-8 text-gray-600">{daypart || filter ? 'No stories match these filters.' : view === 'Analytics' ? 'Episode plays will appear here after a story is published and listeners play it.' : view === 'Publishing' ? 'Saved stories will appear here for publishing.' : (filter?'No stories in this collection yet.':'Create your first story to start the Bedtime album.')}</p>}</>}
             {!catalog && !error && <p className="py-4">Loading stories…</p>}
         </div>}
         {draft && <fieldset disabled={!!busy} className="space-y-5 rounded-xl border bg-white p-6">
@@ -230,6 +258,3 @@ export default function BedtimeStudio() {
         </fieldset>}
     </section></main></div>;
 }
-
-
-

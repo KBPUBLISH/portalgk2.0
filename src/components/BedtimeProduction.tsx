@@ -14,7 +14,8 @@ export default function BedtimeProduction({voices,storyId,refresh,collections}:{
     const [jobs,setJobs]=useState<Job[]>([]);
     const [defaults,setDefaults]=useState<Config>({voice:'',reference:''});
     const [saved,setSaved]=useState<Config|null>(null);
-    const [collectionName,setCollectionName]=useState('Bible Stories');
+    const [preferredCollection,setCollectionName]=useState('Bible Stories');
+    const collectionName = collections.includes(preferredCollection) ? preferredCollection : collections[0] || '';
     const [subject,setSubject]=useState('');
     const [count,setCount]=useState(1);
     const [mode,setMode]=useState('scripts');
@@ -70,7 +71,7 @@ export default function BedtimeProduction({voices,storyId,refresh,collections}:{
         <div className="flex flex-wrap gap-4"><label>Stories<input className={field} type="number" min={1} max={100} value={count||''} onChange={e=>setCount(Number(e.target.value))}/></label>
         <label>Generate<select className={field} value={mode} onChange={e=>setMode(e.target.value)}><option value="scripts">Scripts &amp; production prompts</option><option value="full">Complete review episodes</option></select></label></div></>}
         <p className="text-sm text-slate-600">{full?'Uses provider credits for narration, instrumental music, scene effects, and a reference-based cover. The finished mix stays in drafts.':'Creates narration scripts, music direction, timed effects prompts, and cover briefs. Generate audio later from any saved draft.'}</p>
-        <button type="button" className="rounded-lg bg-indigo-900 px-4 py-2 text-white disabled:opacity-50" disabled={busy||!saved||(!storyId&&(!Number.isInteger(count)||count<1||count>100))||defaults.voice!==saved?.voice||defaults.reference!==saved?.reference} onClick={()=>act(enqueue)}>{storyId?'Generate complete episode':'Queue '+count+(count===1?' story':' stories')}</button>
+        <button type="button" className="rounded-lg bg-indigo-900 px-4 py-2 text-white disabled:opacity-50" disabled={busy||!saved||!collectionName||(!storyId&&(!Number.isInteger(count)||count<1||count>100))||defaults.voice!==saved?.voice||defaults.reference!==saved?.reference} onClick={()=>act(enqueue)}>{storyId?'Generate complete episode':'Queue '+count+(count===1?' story':' stories')}</button>
         {error&&<p role="alert" className="text-red-700">{error}</p>}{message&&<p role="status">{message}</p>}
         {jobs.length>0&&<div><h3 className="font-semibold">Production queue</h3><ul className="divide-y">{jobs.slice(0,10).map(j=><li className="py-2" key={j._id}>
             <strong>{j.brief}</strong><p>{j.completed}/{j.count} ready · {j.state} · {j.stage}</p>
@@ -79,4 +80,3 @@ export default function BedtimeProduction({voices,storyId,refresh,collections}:{
         </li>)}</ul></div>}
     </section>;
 }
-
