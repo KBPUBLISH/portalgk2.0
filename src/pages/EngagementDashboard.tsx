@@ -5,9 +5,12 @@ import PlaylistsAnalytics from '../components/PlaylistsAnalytics';
 import GamesAnalytics from '../components/GamesAnalytics';
 import { recentDays, rangeQuery } from '../utils/reportingRange';
 
+type IslandMetrics = { islandVersion?: 'journey' | 'legacy'; availableSince: string | null; trackingFirstSeen?: string | null; eventsAvailableSince?: string | null; foregroundSeconds: number | null; activeSeconds: number | null; buildingSeconds: number | null; builders: number | null; avgBuildingSeconds: number | null; visits: number | null; homeVisits?: number | null; friendVisits?: number | null; buildsPlaced?: number | null; buildsCompleted?: number | null };
+type Comparison = { previousStart: string; previousEnd: string; currentActiveDevices: number; previousActiveDevices: number; inBothPeriods: number; onlyCurrentPeriod: number; onlyPreviousPeriod: number; firstObservedInRetainedHistory: number; returningAfterGap: number; currentReturningDevices: number; previousFirstObservedInRetainedHistory: number; previousReturningDevices: number; changePercent: number | null; completeWindows: boolean; coverageComplete: boolean };
 type Report = {
   summary: Record<string, number | null>;
-  island?: { availableSince: string | null; foregroundSeconds: number | null; activeSeconds: number | null; buildingSeconds: number | null; builders: number | null; avgBuildingSeconds: number | null; visits: number | null; legacyVisits: number; legacyVisitSeconds: number };
+  island?: IslandMetrics & { versions?: IslandMetrics[]; legacyVisits: number; legacyVisitSeconds: number };
+  comparison?: Comparison | null;
   coverage: { appActivitySince: string | null; contentRetentionDays: number; gameRetentionDays: number; gamesWithoutDuration: number };
 };
 const number = (n: number | null | undefined) => n == null ? '—' : n.toLocaleString();
@@ -20,6 +23,7 @@ export default function EngagementDashboard() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
+  const [islandVersion, setIslandVersion] = useState<'journey' | 'legacy'>('journey');
   const [tab, setTab] = useState<'games' | 'books' | 'audio'>('games');
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const apply = (value = draft) => {
@@ -35,6 +39,8 @@ export default function EngagementDashboard() {
     return () => controller.abort();
   }, [query, refresh]);
   const s = report?.summary;
+  const island = report?.island?.versions?.find(v => v.islandVersion === islandVersion);
+  const comparison = report?.comparison;
   const cards = [
     ['Active devices', number(s?.activeUsers)], ['App sessions', number(s?.appSessions)], ['Foreground app time', hours(s?.foregroundSeconds)],
     ['Game sessions', number(s?.gameSessions)], ['Game time', hours(s?.gameSeconds)], ['Book opens', number(s?.bookStarts)],
@@ -60,18 +66,35 @@ export default function EngagementDashboard() {
         {report.coverage.gamesWithoutDuration > 0 && <p>{number(report.coverage.gamesWithoutDuration)} game sessions in this range have no recorded duration.</p>}
       </div>
       {report.island && <section className="bg-indigo-50 border border-indigo-200 rounded-xl p-5 space-y-3">
-        <h2 className="text-lg font-bold text-indigo-950">Island building</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold text-indigo-950">Island activity</h2><label className="text-sm">Island version <select aria-label="Island version" value={islandVersion} onChange={e => setIslandVersion(e.target.value as 'journey' | 'legacy')} className="ml-2 border rounded-lg p-2 bg-white"><option value="journey">New Journey Island</option><option value="legacy">Earlier / untagged island</option></select></label></div>
+        {!island?.availableSince && <p className="rounded-lg bg-white p-3 text-sm text-amber-900">No timing coverage for this island version in the selected dates. This does not mean nobody played. Timing cannot be reconstructed before the updated app reported it.</p>}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{[
-          ['Time on island', hours(report.island.foregroundSeconds)],
-          ['Active island time', hours(report.island.activeSeconds)],
-          ['Active building time', hours(report.island.buildingSeconds)],
-          ['Builders (devices)', number(report.island.builders)],
-          ['Building time per builder', hours(report.island.avgBuildingSeconds)],
-          ['Island visits', number(report.island.visits)],
+          ['Time on island', hours(island?.foregroundSeconds)],
+          ['Active island time', hours(island?.activeSeconds)],
+          ['Active building time', hours(island?.buildingSeconds)],
+          ['Builders (devices)', number(island?.builders)],
+          ['Building time per builder', hours(island?.avgBuildingSeconds)],
+          ['Island visits', number(island?.visits)],
+          ['Buildings placed', number(island?.buildsPlaced)],
+          ['Buildings completed', number(island?.buildsCompleted)],
+          ['Visits to friends', number(island?.friendVisits)],
         ].map(([label,value]) => <div key={label} className="bg-white rounded-lg p-3"><p className="text-sm text-gray-600">{label}</p><p className="text-xl font-bold">{value}</p></div>)}</div>
         <p className="text-sm text-indigo-950">Active time pauses after 60 seconds without island interaction. Building time covers building menus, placement and the player’s construction actions. Background time and autonomous character work are excluded. These times overlap and should not be added.</p>
-        <p className="text-sm">{report.island.availableSince ? `Accurate island timing starts ${new Date(report.island.availableSince).toLocaleString()}.` : 'Accurate island timing will appear after the updated app is released.'}</p>
+        <p className="text-sm">{island?.trackingFirstSeen ? `First timing received for this version: ${new Date(island.trackingFirstSeen).toLocaleString()}. Only updated clients are measured; earlier activity is not backfilled.` : 'Timing for this version has not been received yet.'} Buildings include player and NPC construction; visits to friends count this device visiting another island, not completed multiplayer rounds.</p>
         {(report.island.legacyVisits > 0 || report.island.legacyVisitSeconds > 0) && <p className="text-sm text-amber-900">Older visit records: {number(report.island.legacyVisits)} visits, {hours(report.island.legacyVisitSeconds)} recorded visit time. This can include idle/background time and is not a measure of active building.</p>}
+      </section>}
+      {comparison && <section className="bg-white border rounded-xl p-5 space-y-3">
+        <h2 className="text-lg font-bold">What changed in active devices?</h2>
+        <p className="text-sm text-gray-600">{number(comparison.currentActiveDevices)} this period versus {number(comparison.previousActiveDevices)} in the previous equal-length period{comparison.changePercent != null ? ` (${comparison.changePercent > 0 ? '+' : ''}${comparison.changePercent}%)` : ''}. This compares recorded device IDs, not subscriber churn.</p>
+        <p className="text-xs text-gray-500">Previous: {new Date(comparison.previousStart).toLocaleString()} to {new Date(comparison.previousEnd).toLocaleString()} (end excluded). Equal elapsed duration; daylight-saving boundaries may differ.</p>
+        {(!comparison.completeWindows || !comparison.coverageComplete) && <p className="text-sm text-amber-800">Provisional comparison: a period is still open or extends beyond available tracking history.</p>}
+        <p className="text-sm text-gray-700">First observed in retained history: {number(comparison.firstObservedInRetainedHistory)} this period versus {number(comparison.previousFirstObservedInRetainedHistory)} previously. Previously seen devices: {number(comparison.currentReturningDevices)} this period versus {number(comparison.previousReturningDevices)} previously.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[
+          ['Seen in both periods', comparison.inBothPeriods],
+          ['Only in this period', comparison.onlyCurrentPeriod],
+          ['Only in the previous period', comparison.onlyPreviousPeriod],
+        ].map(([label, value]) => <div key={label} className="bg-gray-50 rounded-lg p-3"><p className="text-sm text-gray-600">{label}</p><p className="text-xl font-bold">{number(value as number)}</p></div>)}</div>
+        <p className="text-sm text-gray-600">Of devices absent from the previous period, {number(comparison.firstObservedInRetainedHistory)} were first observed in retained tracking history and {number(comparison.returningAfterGap)} returned after a longer gap. First observed does not prove a new download; cleared storage, reinstalling and the 90-day history limit affect identity. Not returning in this window does not prove permanent loss.</p>
       </section>}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">{cards.map(([label, value]) => <div key={label} className="bg-white border rounded-xl p-4"><p className="text-sm text-gray-600">{label}</p><p className="text-2xl font-bold text-gray-900 mt-2">{value}</p></div>)}</div>
       <p className="text-xs text-gray-500">Sessions active across midnight count in each day they were used; their time is split at the date boundary. App and game time overlap and should not be added. Book/audio totals belong to sessions started in the selected dates.</p>
